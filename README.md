@@ -2,7 +2,7 @@
 
 # Longhaul · Maharashtra truck simulator
 
-**[Play on itch.io](https://krushna1.itch.io/longhaul-maharashtra)** · [Route distances](ROUTES.md) · [Driving controls](#driving-controls) · [Build a release](#one-build-for-both-sites)
+**[Play on GitHub Pages](https://krushnaprakash01.github.io/longhaul/)** · **[Play on itch.io](https://krushna1.itch.io/longhaul-maharashtra)** · [Route distances](ROUTES.md) · [Driving controls](#driving-controls) · [Build a release](#one-build-for-both-sites)
 
 Take an 18-tonne load through a monsoon, reverse under a trailer at a depot or spend ten minutes learning a ghat descent. Longhaul is a browser driving game set in Maharashtra. You drive on the left, watch the trailer in your mirrors and manage diesel, tolls and braking on the way to the next bay.
 
