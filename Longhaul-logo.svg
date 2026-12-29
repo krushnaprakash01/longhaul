@@ -1,0 +1,19 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 360 220" width="720" height="440"><rect width="360" height="220" rx="18" fill="#0c1922"/><g transform="translate(20 18)">
+      <g fill="none" stroke="#486372" stroke-width="2" stroke-linejoin="round">
+        <path d="M4 82 70 39 89 47 152 7 215 52 239 39 316 82"/>
+        <path stroke="#314c5b" d="m131 21 21 4 10-5 21 9M180 66l30-17 34 19 19-12"/>
+      </g>
+      <circle cx="224" cy="30" r="12" fill="#ffb34e"/>
+      <g class="movingRig" stroke-linejoin="round">
+        <path fill="#0c1922" stroke="#0c1922" stroke-width="6" d="M67 43h115v43H67zM190 53h39l19 23v15h-58z"/>
+        <path fill="#f4f2e7" d="M68 43h114v39H68zM74 86h159v5H74z"/>
+        <path fill="#102433" d="M108 51h9l-6 16h13l-3 7H99zm23 0h8l-3 9h9l3-9h8l-9 23h-8l3-8h-9l-3 8h-8z"/>
+        <path fill="#ffb34e" d="M190 45h24l13 9h-37zm0 12h37l14 18 9 4v12h-60z"/>
+        <path fill="#122632" d="M208 61h16l10 13h-26zM199 60h4v17h-4z"/>
+        <path stroke="#fff7dc" stroke-width="4" d="M240 83h9"/>
+        <g fill="#0d1922" stroke="#f4f2e7" stroke-width="4">
+          <circle cx="88" cy="92" r="8"/><circle cx="111" cy="92" r="8"/><circle cx="181" cy="92" r="8"/><circle cx="232" cy="92" r="8"/>
+        </g>
+      </g>
+      <path class="dash" d="M28 106h264" stroke="#f8a848" stroke-width="2" stroke-dasharray="22 11"/>
+    </g><text x="180" y="180" text-anchor="middle" letter-spacing="-2" font-family="Arial,sans-serif" font-weight="900" font-style="italic" font-size="44" fill="#f7f4eb">LONG<tspan fill="#ffb34e">HAUL</tspan></text></svg>

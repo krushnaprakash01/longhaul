@@ -1,0 +1,130 @@
+<!doctype html>
+<html lang="en"><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Longhaul</title>
+<link rel="icon" href="data:,"><link rel="stylesheet" href="style.css">
+<body class="menuOpen atHome">
+<div id="splash" role="status" aria-label="Longhaul loading">
+  <div class="intro">
+    <svg class="freight" viewBox="0 0 320 114" aria-hidden="true">
+      <g fill="none" stroke="#486372" stroke-width="2" stroke-linejoin="round">
+        <path d="M4 82 70 39 89 47 152 7 215 52 239 39 316 82"/>
+        <path stroke="#314c5b" d="m131 21 21 4 10-5 21 9M180 66l30-17 34 19 19-12"/>
+      </g>
+      <circle cx="224" cy="30" r="12" fill="#ffb34e"/>
+      <g class="movingRig" stroke-linejoin="round">
+        <path fill="#0c1922" stroke="#0c1922" stroke-width="6" d="M67 43h115v43H67zM190 53h39l19 23v15h-58z"/>
+        <path fill="#f4f2e7" d="M68 43h114v39H68zM74 86h159v5H74z"/>
+        <path fill="#102433" d="M108 51h9l-6 16h13l-3 7H99zm23 0h8l-3 9h9l3-9h8l-9 23h-8l3-8h-9l-3 8h-8z"/>
+        <path fill="#ffb34e" d="M190 45h24l13 9h-37zm0 12h37l14 18 9 4v12h-60z"/>
+        <path fill="#122632" d="M208 61h16l10 13h-26zM199 60h4v17h-4z"/>
+        <path stroke="#fff7dc" stroke-width="4" d="M240 83h9"/>
+        <g fill="#0d1922" stroke="#f4f2e7" stroke-width="4">
+          <circle cx="88" cy="92" r="8"/><circle cx="111" cy="92" r="8"/><circle cx="181" cy="92" r="8"/><circle cx="232" cy="92" r="8"/>
+        </g>
+      </g>
+      <path class="dash" d="M28 106h264" stroke="#f8a848" stroke-width="2" stroke-dasharray="22 11"/>
+    </svg>
+    <div class="wordmark">LONG<span>HAUL</span></div>
+    <div class="bootbar"><div id="fill"></div></div>
+    <div class="bootnote"><span id="stage">Starting engine</span><output id="percent">0%</output></div>
+  </div>
+</div>
+<script>
+{
+  const intro=document.getElementById('splash'),began=performance.now()
+  window.boot=async (value,label)=>{
+    document.getElementById('stage').textContent=label
+    document.getElementById('percent').textContent=value+'%'
+    document.getElementById('fill').style.width=value+'%'
+    await new Promise(done=>setTimeout(done,value===100?Math.max(280,1700-(performance.now()-began)):65))
+    if(value===100){
+      intro.classList.add('depart')
+      setTimeout(()=>intro.remove(),320)
+    }
+  }
+}
+</script>
+<canvas aria-label="Longhaul"></canvas>
+<canvas id="rain" aria-hidden="true" hidden></canvas>
+<header><button data-key="pause" id="pause" aria-label="Pause game">Ⅱ &nbsp; Pause</button>
+<div class="dispatch" hidden><span id="goal"></span></div></header>
+<canvas id="map" width="372" height="304" aria-label="Highway mini-map"></canvas>
+<div id="driveInfo"><span id="limit"></span><span id="airMeter"></span><span id="freight" hidden></span></div>
+<p role="status" id="status"></p>
+<div id="shiftPad" hidden><button data-key="shiftDown" aria-label="Downshift">−</button><button data-key="shiftUp" aria-label="Upshift">+</button></div>
+<footer>
+<div><button data-key="left" aria-label="Left">◀</button><button data-key="right" aria-label="Right">▶</button></div>
+<section><div class="line"><button id="gear" data-key="direction">D1</button><strong id="speed">0</strong> km/h</div>
+<small id="diesel"></small><small id="details"></small></section>
+<div><button data-key="horn">Horn</button><button data-key="brake">Brake</button><button data-key="gas">Gas</button></div>
+</footer>
+
+<div id="overlay" hidden>
+<div class="panel">
+<div class="eyebrow"><i>///</i> FREIGHT SIMULATOR</div>
+<div id="actions">
+<div id="home">
+<h1>LONGHAUL</h1>
+<div id="subtitle" class="sub">V30 · 14 depots · Point to point</div>
+<button id="continueDrive" hidden>Continue saved drive</button>
+<label>Route <select id="tour"><option>Maharashtra</option><option>Bavaria · Village tour</option></select></label>
+<label>Truck <select id="rig"></select></label>
+<label id="cityField">Start city <select id="origin"></select></label>
+<div id="routeList"></div>
+<details id="orders"><summary>Freight board · manual coupling</summary>
+<label>Cargo <select id="cargoChoice"><option>Chilled fruit</option><option>Cotton bales</option><option>Machine parts</option></select></label>
+<small id="offer"></small><small>Reverse to the trailer and press K when stopped. Park straight in teal. Late loads pay 75%. Impacts reduce cargo value.</small>
+<button id="takeOrder">Accept order</button></details>
+<label id="spotField">Free drive from<select id="waypoint"><option>City</option><option>Dhaba &amp; hotel</option><option>Police check</option><option>Rail crossing</option><option>Ghat road</option><option>Mud track</option></select></label>
+<button id="drive" class="primary">Free drive <span>18 t</span></button>
+<button id="delivery">Start delivery <span id="pair"></span></button>
+</div>
+<div id="break" hidden>
+<h1>Paused</h1>
+<div class="sub" id="pauseDetails"></div><small id="saveState"></small>
+<button id="resume" class="primary">Resume <span>P</span></button>
+<details id="cabControls"><summary>Driving controls</summary><div class="quick">
+<button data-key="view" id="view">C · Chase</button><button data-key="time" id="time">Day</button>
+<button data-key="lights" id="lights" aria-pressed="false">Lights</button><button data-key="load" id="load">Cargo 18 t</button>
+<button data-key="weather" id="weather">Weather · Clear</button><button data-key="wiper" id="wiper">Wipers · Auto</button>
+<button data-key="fuel" id="fuel">Fill diesel</button><button data-key="topUp" id="topUp">FASTag +₹1,000</button>
+<button data-key="couple" id="couple">K · Couple</button><button data-key="engine" id="engine">Engine</button>
+<button id="roadStop" data-key="stopHere" hidden>O · Eat / rest</button><button data-key="manual" id="manual">M · Auto</button><button data-key="engineBrake" id="engineBrake">I · Engine brake off</button>
+<button data-key="signalL">◀ Left</button><button data-key="signalR">Right ▶</button>
+<button data-key="fan" id="fan">Fan</button><button data-key="rest">Bunk · 5 min</button>
+<button id="job" data-key="job">Start job</button><button id="restart">Reset truck</button></div></details><details id="tripStats"><summary>Trip &amp; performance</summary><small id="profile"></small><small id="orderStatus"></small><div id="summary"></div><small id="account"></small><small id="pay"></small><small><b id="fps">—</b> FPS · <span id="size"></span> · <span id="quality"></span></small></details>
+</div>
+<button id="preferencesOpen">Settings <span>⚙</span></button>
+<button id="returnHome" title="Keep this drive until another starts">Save &amp; return to menu</button>
+<div class="help guide">WASD / Arrows &nbsp; Drive &nbsp; · &nbsp; H &nbsp; Horn &nbsp; · &nbsp; P Pause · C Camera · N Time · Y Rain · B Wipers · F Diesel · L Lights · G Cargo · J Job · R Reverse · T Reset</div>
+<div class="help phoneHelp">Hold Gas and steer with your other thumb. Stop and tap the gear to reverse. Pause to change cameras.</div></div>
+<div id="homeCheck" hidden>
+<h2>Return to hub?</h2><div id="homeNote"></div>
+<button class="primary" id="yesHub">Yes · save and leave</button>
+<button id="noHub">No · stay here</button></div>
+<div id="preferences" hidden>
+<h2>Settings</h2>
+<label>Master <input id="master" type="range" min="0" max="100"><output id="masterValue"></output></label>
+<label>Music <input id="music" type="range" min="0" max="100"><output id="musicValue"></output></label>
+<label>Driving sounds <input id="effects" type="range" min="0" max="100"><output id="effectsValue"></output></label>
+<label>Mute all <input id="mute" type="checkbox"></label>
+<label>Ghat steering assist <input id="ghatAssist" type="checkbox" checked></label>
+<label>Touch controls <input id="touch" type="checkbox"></label>
+<label>Show mini-map <input id="mapToggle" type="checkbox" checked></label>
+<label id="liteLabel">Low · 540p fallback <input id="lite" type="checkbox"></label>
+<label>Graphics <select id="graphics"><option>Auto</option><option>Low</option><option>High</option><option>Ultra</option></select></label>
+<label>Render height<select id="resolution"><option value="0">Preset</option><option value="540">540p</option><option value="720">720p</option><option value="1080">1080p</option><option value="1440">1440p</option></select></label>
+<details class="keys"><summary>Controls</summary>
+<small>WASD / arrows · Drive &amp; steer<br>Space · Air brake &nbsp; R · Reverse when stopped<br>M · Auto / Manual &nbsp; [ / ] · Down / Up<br>O · Dhaba / hotel when parked<br>I · Engine brake on lift-off<br>E · Engine &nbsp; H · Horn &nbsp; Q / X · Signals<br>C · Camera &nbsp; Drag · Look around &nbsp; L · Lights<br>N · Time &nbsp; Y · Weather &nbsp; B · Wipers &nbsp; U · Fan<br>F · Diesel &nbsp; K · Couple &nbsp; Z · Bunk rest<br>J · Job &nbsp; T · Reset &nbsp; P · Pause</small></details>
+<small id="activeQuality" aria-live="polite"></small>
+<button id="apply" hidden>Apply graphics</button>
+<button id="back" class="primary">Back</button>
+<small class="credit">Distances via OSRM · © <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">OpenStreetMap contributors</a> · Terrain via <a href="https://open-meteo.com/en/docs/elevation-api" target="_blank" rel="noopener">Open-Meteo / Copernicus DEM</a></small>
+<div id="audioInfo" class="help">Audio starts when you drive.</div>
+</div>
+</div>
+</div>
+<script type="module">
+window.boot(8,'Loading game').then(()=>import('./src/main.js')).then(()=>window.boot(100,'Ready')).catch(e=>{document.getElementById('splash')?.remove();document.querySelector('#status').textContent='Startup failed. Open Play Longhaul.html in a WebGL 2 browser.  '+e.message;console.error(e)})
+</script></body></html>

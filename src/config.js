@@ -1,0 +1,83 @@
+export const config = {
+  orders:[{name:'Chilled fruit',cold:true,rate:54},{name:'Cotton bales',cold:false,rate:39},{name:'Machine parts',cold:false,rate:46}],
+  services:{initial:120,capacity:300,price:95,idle:1.8,low:20,cash:100000,balance:5000,fee:225,reload:1000,
+    depot:340,first:10000,interval:20000,plaza:604,tollInterval:60000},
+  weather:{lowWidth:768,width:1280,lowHz:24,hz:40,lowDrops:105,drops:210},
+  saveMs:4000,
+  impactPause:.65,
+  localHaul:{approach:96,run:560,halfWidth:2},
+  preset: 'Auto',
+  auto:{warmup:3,slowFPS:28,slowSeconds:3,fastFPS:54,fastSeconds:12},
+  presets: {
+    Low:   {width:1280,height:720,antialias:false,hdr:512,shadow:0,mist:0,reflection:0},
+    High:  {width:1920,height:1080,antialias:true,hdr:768,shadow:1024,shadowSpan:36,mist:4,reflection:512},
+    Ultra: {width:2560,height:1440,antialias:true,hdr:1024,shadow:2048,shadowSpan:54,mist:8,reflection:896}
+  },
+  performance:{trafficDetail:80,treeDetail:87,sceneryDetail:126,hudHz:15,lightScale:.75},
+  audio:{master:65,music:32,effects:78,muted:false},
+  map:{hz:10,scale:.43},
+  traffic:{dimensions:[[4.45,1.86],[4.45,1.86],[5.2,2],[2.7,1.39],[2.1,.82],[3.7,1.95],[10.8,2.5]],perLane:5,range:320,spacing:[76,33,54,93],speeds:[17,24,23,18]},
+  delivery:{reward:1200,fine:150,halfLength:18,halfWidth:6,offset:3},
+  startTime:'Day',
+  times:{
+    Day:{direction:[-.75,.78,-.43],horizon:[.63,.79,1],zenith:[.045,.23,.59],ground:[.09,.11,.068],
+      clouds:[1.1,1.13,1.17],sun:[1,.91,.78],radiance:27,power:2.6,fill:0xd6eaff,floor:0xa7a28a,
+      ambient:1.35,ibl:.68,exposure:1.05,fog:0xc3d9e7,lamps:0},
+    Sunset:{direction:[-1,.139,.26],horizon:[1.12,.44,.19],zenith:[.075,.086,.24],ground:[.07,.042,.038],
+      clouds:[.93,.37,.225],sun:[1,.43,.155],radiance:32,power:3.8,fill:0xb1c3fa,floor:0xcd876b,
+      ambient:.92,ibl:.58,exposure:1.06,fog:0xffac76,lamps:.47},
+    Night:{direction:[-.86,.31,-.32],horizon:[.03,.057,.12],zenith:[.003,.007,.022],ground:[.007,.009,.019],
+      clouds:[.027,.045,.082],sun:[.46,.65,1],radiance:4,stars:true,power:.41,fill:0x9bbae6,floor:0x637491,
+      ambient:.48,ibl:.52,exposure:1.14,fog:0x263956,lamps:1}
+  },
+  route:{metres:[44719.9,93605.4,154183.3,153060.3,325801,251755.9,252377.8,146745.5,166297,156739.6,91539.6,115038.7,52100.1,18500.8],cities:['Shegaon','Akola','Amravati','Nagpur','Chandrapur','Nanded','Solapur','Pune','Mumbai','Nashik','Dhule','Jalgaon','Buldhana','Khamgaon'],
+    elevations:[276,287,281,280,286,306,298,281,278,298,284,300,297,312,294,301,342,329,343,358,332,305,444,485,478,380,332,317,292,278,234,255,230,219,201,212,196,202,205,241,444,431,350,395,453,362,395,469,572,623,602,632,644,494,469,472,503,491,527,511,557,565,552,556,585,635,611,566,52,40,6,7,7,21,11,25,112,199,403,581,650,580,594,596,684,731,492,413,431,407,264,273,288,234,249,249,210,205,208,228,259,258,298,364,593,612,730,635,649,631,609,553,482,392,332,344,308,304,326,317,293,279,276,271,288,281],
+    bypasses:[[1280,2820,54],[1940,3560,47],[920,3380,65],[1760,3472,54],[2300,4100,55],[1520,3376,48],[2100,3700,64],[1420,3260,62],
+      [2080,3860,48],[1240,3312,64],[860,2156,45],[1120,3260,59],[840,2860,52]],
+    works:[1,3,4,5,6,7,8,9,10,11,12],
+    tunnels:{1:[4000,4624],4:[760,1360],7:[640,1168],8:[880,1504],12:[3328,3872]},
+    tile:200},
+  india:{food:4880,police:5120,rail:5360,cycle:48,ghats:[7,8,12],fine:500,marks:960},
+  pedestrians:{limit:18,range:92,detail:32},
+  vidarbha:{
+    villageStart:7204,
+    tracks:[[840,2016,47],[6440,8160,64],[13320,14960,53]],
+    streams:[[2536,16],[9584,24],[16576,20]],
+    villages:[[560,788,'आंबेवाडी','Ambewadi'],[3712,4040,'पिंपळगाव','Pimpalgaon'],
+      [7200,7500,'सोनवाडी','Sonwadi'],[11340,11720,'धरणगाव','Dharangaon'],
+      [15140,15416,'निंबवाडी','Nimbwadi'],[17560,17960,'शेगाव हद्द','Shegaon Rd']],
+    trackWidth:6.8
+  },
+  world: {shopDetail:78,hazeStart:345,visibility:600,farDetail:212,trafficRange:271,mistDensity:.00044},
+  view: {droneHeight:39,sideAngle:1.08,sideDistance:19,chaseFov:48,cockpitFov:78,pitch:.4,angle:.39,distance:20.5,height:7.4,focus:2.8,
+    wheelRatio:8,wheelResponse:32,headResponse:13,lookResponse:17,
+    lookLimit:.78,turnLook:.066,rollGain:.38,pitchGain:.56,
+    mirrorWidth:112,mirrorHeight:272,mirrorHz:6},
+  steering:{response:9,returnRate:12,shiftSpeed:1.85,maxOffset:4.05,preview:7.8},
+  dynamics:{relaxation:.83,wetLoss:.115,looseGrip:.54,transferHeight:1.14,
+    driveShare:.56,rideRate:12.6,rollRate:9.8,damping:.72,rollCompliance:.0105,
+    pitchCompliance:.0042,seatRate:15,seatTravel:.046},
+  step: 1/60, maxFrame: .1,
+  rigs:[
+    {name:'Deccan 370',paint:0xef5916,torque:1850,tare:14500,finalDrive:3.65},
+    {name:'Sahyadri 420',paint:0x126789,torque:2100,tare:15100,finalDrive:3.9},
+    {name:'Alpine 480',paint:0xe3e6ec,torque:2400,tare:15400,finalDrive:3.45},
+    {name:'Copperline 510',paint:0xc12521,torque:2520,tare:16100,finalDrive:3.55,nose:1.96,wheelbase:5.94},
+    {name:'Azure 460',paint:0x1568b8,torque:2250,tare:15400,finalDrive:3.4,nose:1.54,wheelbase:5.6},
+    {name:'Quarry 360',paint:0x826437,torque:1760,tare:15900,finalDrive:4.25,nose:1.68,wheelbase:5.82},
+    {name:'Flux E',paint:0xb3cacc,torque:2700,tare:17000,finalDrive:3.16,electric:true}
+  ].map(spec=>({wheelbase:3.7,nose:0,electric:false,...spec})),
+  truck: {
+    tare: 14500, payload: 18000, wheelbase: 3.7, drawbar: 9.6,
+    ratios: [14,9,6,4,2.7,1.8,1.2,.85], reverseRatio: 13,
+    finalDrive: 3.65, radius: .55, torque: 1850, efficiency: .89,
+    airFill: .105, airVent: .075, airCapacity: 9.5, airCost: .46, compressor: .24,
+    engineBrakeTorque: 1290, manualLimit: 2220, manualShift: .68, shiftTime: .43, shiftUp: 1850, shiftDown: 1030, idle: 650,
+    maxSpeed: 25, reverseSpeed: 3.3, brakeForce: 132000, grip: 6.5,
+    rolling: .006, drag: 3.9, steeringRate: .68, steeringLimit: .56,
+    lateralLimit: 3.1, hitchLimit: 1.18
+  },
+  sampleMs: 1000
+}
+
+

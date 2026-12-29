@@ -1,0 +1,8 @@
+node_modules/
+.check/
+*.zip
+Play Longhaul.html
+.env*
+*.log
+*.pem
+*.key
