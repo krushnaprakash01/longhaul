@@ -1,8 +1,14 @@
+import {coachwork} from '../traffic/coachwork.js'
+import {depot as transportBase} from './depot.js'
+import {column,lightPost,canopy,leafAtlas} from './avenue.js'
+import {reliefSteps,slopeMaterial} from './relief.js'
+import {linkAt,spur,spurHeight,rutHeight,pavement} from './network.js'
+import {junction as interchange} from './interchange.js'
 import {roadside} from './india.js'
 import {toll} from '../services.js'
 import {plaza} from './plazas.js'
 import {tunnel,roadworks,streets} from './works.js'
-import {district as landmark,ridgeHeight,paletteFor} from './districts.js'
+import {district as landmark,paletteFor} from './districts.js'
 import {countryside,riverBanks,waterway,settlement} from './vidarbha.js'
 import {market} from './shegaon.js'
 import {grain} from '../render/grain.js'
@@ -10,65 +16,6 @@ import * as T from '../../vendor/three.module.min.js'
 import {rise,ghat,inTunnel,tracksAt,corridor,rural,gravel,bump,pits,stretch,village,centre,branch,city,number,sector,local,next,tile,distance,format} from './route.js'
 import {config} from '../config.js'
 
-// Single instanced canopy with ragged overlapping branch tiers.
-function fir(){
-  const positions=[],colors=[],uv=[]
-  const vertex=(x,y,z,v)=>{positions.push(x,y,z); colors.push(v,v,v)}
-  for(let tier=0;tier<4;tier++){
-    const base=tier*.185-.5, r=.51-tier*.074
-    for(let i=0;i<12;i++){
-      uv.push(.5,1,1,0,0,0)
-      const a=i*Math.PI/6+tier,b=a+Math.PI/6
-      const ra=r*(i%2?.67:1),rb=r*(i%2?1:.67)
-      const tint=.77+.19*Math.sin(i*19+tier*7)
-      vertex(0,base+.445,0,1.18)
-      vertex(rb*Math.cos(b),base+(i%2?0:.068),rb*Math.sin(b),tint)
-      vertex(ra*Math.cos(a),base+(i%2?.068:0),ra*Math.sin(a),tint)
-    }
-  }
-  const geometry=new T.BufferGeometry()
-  geometry.setAttribute('position',new T.Float32BufferAttribute(positions,3))
-  geometry.setAttribute('color',new T.Float32BufferAttribute(colors,3))
-  geometry.setAttribute('uv',new T.Float32BufferAttribute(uv,2))
-  geometry.computeVertexNormals()
-  return geometry
-}
-// Six clumps at unequal heights share a single PBR canopy instance.
-// Shade the crown from pale shoot tips to the darker undersides.
-function crown(){
-  const pos=[],rgb=[],uv=[]
-  for(let j=0;j<6;j++){
-    const a=j*2.4,r=j===0?0:.278
-    const x=r*Math.sin(a),z=r*Math.cos(a),y=j===0?.19:-.09+.133*Math.cos(a*3)
-    const size=j===0?.34:.218+.047*Math.sin(a*2)
-    function vertex(k,pole){
-      const b=2*Math.PI*k/5+a
-      const d=pole?0:size*(1+.16*Math.sin(3*b))
-      pos.push(x+d*Math.cos(b)+pole*.032,y+(pole?size*pole*.69:.051*Math.sin(2*b)),z+d*Math.sin(b))
-      const light=1.05+.32*pole+.14*Math.cos(a*3)
-      rgb.push(light,light,light*.89)
-      uv.push(pole?.5:.5+.48*Math.cos(b),pole?.5:.5+.48*Math.sin(b))
-    }
-    for(let k=0;k<5;k++){
-      vertex(k,1);vertex(k+1,0);vertex(k,0)
-      vertex(k,-1);vertex(k,0);vertex(k+1,0)
-    }
-  }
-  const g=new T.BufferGeometry()
-  g.setAttribute('position',new T.Float32BufferAttribute(pos,3))
-  g.setAttribute('color',new T.Float32BufferAttribute(rgb,3))
-  g.setAttribute('uv',new T.Float32BufferAttribute(uv,2))
-  g.computeVertexNormals()
-  const normal=g.attributes.normal
-  const direction=new T.Vector3()
-  for(let i=0;i<normal.count;i++){
-    direction.fromBufferAttribute(normal,i)
-    direction.y+=.52
-    direction.normalize()
-    normal.setXYZ(i,direction.x,direction.y,direction.z)
-  }
-  return g
-}
 function mesa(){
   const g=new T.CylinderGeometry(.23,.61,1,10,3)
   const p=g.attributes.position
@@ -106,13 +53,11 @@ export function highway(scene,barriers,compression=false){
   const banks=riverBanks(land)
   land.material.name="Grass"
   land.renderOrder=4;land.rotation.x=-Math.PI/2;scene.add(land)
-  const leaves=crown(),rock=mesa()
-  const cube=new T.BoxGeometry(),pine=fir(),mound=new T.SphereGeometry(.5,8,4)
-  const farPine=new T.ConeGeometry(.47,1,6)
-  const shades=new Float32Array(farPine.attributes.position.count*3).fill(.88)
-  farPine.setAttribute('color',new T.BufferAttribute(shades,3))
+  const leaves=canopy(12),rock=mesa(),basalt=slopeMaterial(),twin=column(true),single=column(false)
+  const cube=new T.BoxGeometry(),pine=canopy(10,true),mound=new T.SphereGeometry(.5,8,4)
+  const farPine=canopy(5)
   const farHill=new T.SphereGeometry(.5,5,3)
-  const shrub=new T.SphereGeometry(.5,6,4)
+  const shrub=canopy(6,true)
   // Light falls off underneath the eaves and at the base of walls.
   const tint=[]
   for(let j=0;j<cube.attributes.position.count;j++){
@@ -139,51 +84,91 @@ export function highway(scene,barriers,compression=false){
   const needles=new T.DataTexture(pixels,128,128)
   needles.generateMipmaps=true;needles.minFilter=T.LinearMipMapLinearFilter
   needles.magFilter=T.LinearFilter;needles.needsUpdate=true
-  const foliage=new T.MeshStandardMaterial({vertexColors:true,map:needles,roughnessMap:needles,
-    roughness:.96,metalness:0,bumpMap:needles,bumpScale:.038,side:T.DoubleSide})
+  const foliage=leafAtlas()
   foliage.name='Foliage'
-  const distant=new T.MeshStandardMaterial({vertexColors:true,roughness:.94})
+  const zinc=new T.MeshStandardMaterial({vertexColors:true,roughness:.43,metalness:.56})
   const bark=new T.MeshStandardMaterial({map:needles,roughness:1})
   const trunk=new T.CylinderGeometry(.36,.56,1,6),cylinder=new T.CylinderGeometry(.5,.5,1,10)
   const fixtures=new T.MeshLambertMaterial()
   fixtures.name='Lanterns'
+  const [parkBody,parkTrim]=coachwork(2,false)
   const tiles=new Map(),length=tile,district=market()
   function build(base,prepare){
-    barriers?.begin()
+    const task=assemble(base,prepare)
+    let part
+    do part=task.next();while(!part.done)
+    return part.value
+  }
+  // Do not expose half-built collision barriers during an idle slice.
+  const contacts=barriers
+  function* assemble(base,prepare){
+    const pending=[]
+    const barriers=contacts?{add(...args){pending.push(args)}}:null
     const group=new T.Group()
     const region=sector(base),urban=[3,7,8].includes(region)&&local(base)<4400
     const distantPos=[],distantColors=[]
-    const detail=[],cityParts=[]
+    const detail=[],cityParts=[],twins=[],singles=[],parked=[]
     const boxes=[],trunks=[],bulbs=[],trees=[],hills=[],bushes=[],pos=[],uv=[],colors=[],across=[],covered=[]
     let seed=base+26
     const rand=()=>((seed=Math.imul(seed,1664525)+1013904223>>>0)/4294967296)
     const box=(color,u,y,z,w,h,d,a=0,tilt=0,bank=0)=>boxes.push([color,u,y,z,w,h,d,a,tilt,bank])
     // Continuous ribbons share the same endpoint samples on adjacent tiles.
-    function strip(fn,u,v,left,right,y,color){
+    function strip(fn,u,v,left,right,y,color,bank=0,crop=false){
       const roof=config.route.tunnels[region]&&inTunnel((u+v)*.5)?1:0
       const rgb=new T.Color(color)
       for(const [station,offset] of [[u,left],[v,left],[v,right],[v,right],[u,right],[u,left]]){
-        const z=fn(station)+offset,alt=rise(station)
+        const z=fn(station)+offset+(crop?.78*Math.sin(station*.043+offset*.014)+.42*Math.sin(station*.094):0)
+        const toe=bank<0&&offset===left||bank>0&&offset===right
+        const alt=rise(station)+(fn===spur&&!toe?spurHeight(station):0)
         if(right-left>1.6){
           distantPos.push(base-station,y+alt,z)
           distantColors.push(rgb.r*.85,rgb.g*.85,rgb.b*.85)
         }
-        pos.push(base-station,y+alt+(rural?bump(stretch(station)):0),z);across.push(z-centre(station));covered.push(roof);uv.push((station-base)/6,z/6);colors.push(rgb.r,rgb.g,rgb.b)
+        pos.push(base-station,y+alt+(rural?bump(stretch(station)):0),z);across.push(z-centre(station));covered.push(crop?-1:roof);uv.push(((base%6)+(station-base))/6,z/6);colors.push(rgb.r,rgb.g,rgb.b)
       }
     }
     function rail(fn,u,offset){
+      const lift=fn===spur?spurHeight(u):0,tilt=fn===spur?(lift-spurHeight(u+4))/4:0
       const a=fn(u)+offset,b=fn(u+4)+offset,angle=Math.atan((b-a)/4)
       barriers?.add("Guardrail",u+2,(a+b)/2,Math.hypot(4,b-a)+.05,.19,angle)
-      box(0x9ba6aa,u+2,.69,(a+b)/2,Math.hypot(4,b-a)+.025,.24,.11,angle)
-      box(0x657278,u,.35,a,.11,.83,.13)
-      if(u%16===0)box(0xffbc45,u,.86,a,.12,.13,.13)
+      box(0x9ba6aa,u+2,.69+lift-2*tilt,(a+b)/2,Math.hypot(4,b-a)+.025,.24,.11,angle,tilt)
+      box(0x657278,u,.35+lift,a,.11,.83,.13)
+      if(u%16===0){box(0x37404a,u,.87+lift,a,.14,.21,.14);box(0xffbc45,u-.08,.89+lift,a,.033,.11,.115)}
+    }
+    // A half-metre ribbon in rough sections. Reuse the physics profile
+    // for every road vertex, including the verge and tile endpoints.
+    function broken(u,mud){
+      const edge=[-3.4,-2.95,-2.56,-2,-1.5,-1,-.6,0,.6,1,1.5,2,2.56,2.95,3.4]
+      const grid=[]
+      for(let j=0;j<=8;j++){
+        const x=u+j*.5,mid=spur(x),h=spurHeight(x),surface=pavement(x)
+        const row=[]
+        grid.push(row)
+        for(const d of edge){
+          const z=mid+d,dy=rutHeight(x,z,surface)
+          const color=new T.Color(mud?0x95623b:0x605f59)
+          color.multiplyScalar(Math.max(.25,.93+dy*8+.11*Math.sin(x*4+d*8)))
+          row.push([base-x,h+dy-.019,z,z-centre(x),color])
+        }
+      }
+      for(let j=1;j<grid.length;j++)for(let k=1;k<edge.length;k++){
+        const lo=grid[j-1],hi=grid[j]
+        for(const [x,y,z,d,c] of [lo[k-1],hi[k-1],hi[k],hi[k],lo[k],lo[k-1]]){
+          pos.push(x,y,z);uv.push((base%6-x)/6,z/6);across.push(d);covered.push(0);colors.push(c.r,c.g,c.b)
+        }
+      }
+      const c=new T.Color(mud?0x95623b:0x605f59)
+      for(const [x,y,z] of [grid[0][0],grid[8][0],grid[8].at(-1),grid[8].at(-1),grid[0].at(-1),grid[0][0]]){
+        distantPos.push(x,y,z);distantColors.push(c.r,c.g,c.b)
+      }
     }
     const [,wall,roof]=paletteFor(region)
     const ks=corridor(base),roads=tracksAt(base)
     const fields=!rural&&(ks||roads.some(([a,b])=>local(base)+length>=a-84&&local(base)<=b+60))?countryside({base,group,box,boxes,bulbs,hills,trunks,bushes,barriers:barriers||{add(){}},strip,sign,rand,detail}):null
-    const site={base,group,box,sign,hills,barriers,bulbs,trunks,strip,rand,wall,roof}
+    const site={base,group,box,rail,broken,parked,bushes,twins,singles,sign,hills,barriers,bulbs,trunks,strip,rand,wall,roof}
     const asphalt=0x4d5359,paint=0xf7f8f3
     for(let u=base;u<base+length;u+=4){
+      if((u-base)%16===0)yield
       if(rural){
         const t=stretch(u),z=centre(u)+1.8,dirt=gravel(u)
         const surface=dirt?0xb08a60:0x54575b
@@ -268,17 +253,33 @@ export function highway(scene,barriers,compression=false){
       const detour=fields&&roads.some(([a,b])=>t>=a-80&&t<b+48)
       const cityBlock=region===1&&t>=680&&t<1220||region>1&&!ks&&t<440
       const concrete=region!==0&&!ks&&t>=560&&t<roads[0][0]
+      const link=linkAt(u)
       const pavement=concrete?0x938f87:asphalt
       const town=region===0&&t<1080,junction=town&&t>=68&&t<80
       strip(centre,u,u+4,-4,7,-.008,pavement)
       strip(centre,u,u+4,8,19,-.008,pavement)
       strip(centre,u,u+4,7,8,-.018,inTunnel(u)?0x555861:town?0xb4a285:0x88915a)
       if(!junction)for(const edge of [-2,5.8,9.2,17]){
+        if(link&&edge===-2&&Math.min(t-link.from,link.to-t)<180)continue
+        if(link?.express&&(edge===-2||edge===17)&&u%12!==0)continue
         if(edge===-2&&u%12!==0&&(opening||roads.some(([a,b])=>t>=a&&t<a+80||t>=b-80&&t<b)))continue
         strip(centre,u,u+4,edge-.083,edge+.083,.003,edge===5.8||edge===9.2?0xffc049:paint)
       }
       if(!junction&&u%12===0)for(const d of [1.9,13.1])strip(centre,u,u+4,d-.08,d+.08,.003,paint)
       if(concrete&&t%12===0)for(const d of [-4,8])strip(centre,u,u+.093,d,d+11,.001,0x625e58)
+      if(link){
+        if(u%40===0&&(link.express||t-link.from<480||link.to-t<480)&&Math.abs(t-link.from-1260)>10)
+          lightPost(u,z+7.5,site)
+        interchange(u,link,site);continue
+      }
+      if(linkAt(u,320)&&!linkAt(u)&&local(u)%20000===11760){
+        const ahead=linkAt(u+240)
+        if(ahead){
+          const plate=sign('मालवाहतूक', 'FREIGHT  240 m',true)
+          plate.position.set(base-u,3.6,z+7.5);plate.rotation.y=Math.PI/2;group.add(plate)
+          box(0x7b8386,u,1.35,z+7.5,.18,2.8,.18)
+        }
+      }
       if(t===5600&&!detour&&region%3===1){
         // Crossroad deck, end abutments and a median pier. Keep both bores open.
         const mid=z+7.5
@@ -303,19 +304,24 @@ export function highway(scene,barriers,compression=false){
       if(tunnel(u,site)){rail(centre,u,7.5);continue}
       if(ghat(u)){
         rail(centre,u,-4.18);rail(centre,u,7.5);rail(centre,u,19.15)
-        strip(centre,u,u+4,-48,-4,-.035,0x665139)
-        strip(centre,u,u+4,19,29,-.035,0x788440)
-        for(const side of [-1,1])box(0x685345,u+2,-13.22,z+7.5+side*16,5,25.91,31)
+        // Tie the shoulders into the cut and the downslope bench.
+        strip(centre,u,u+4,-5.65,-4,-.029,0x6e6556)
+        strip(centre,u,u+4,19,20.55,-.029,0x717b43)
+        strip(centre,u,u+4,-5.47,-4.9,-.019,0x474948)
+        const theta=Math.atan((centre(u+4)-z)/4)
+        box(t%16?0x746f65:0x655f53,u+2,.57,(centre(u+4)+z)/2-5.55,4.04/Math.cos(theta),1.23,.46,theta)
         if(t%12===0){
-          hills.push([t%24?0x62554a:0x776758,u,3,z-23,28,24+13*Math.sin(.032*t),26,u])
-          trees.push([0x3a5928,u,9,z-19,6,14,7,u])
+          if(t%8===0&&rand()>.33){
+            const h=3+rand()*4.3
+            trunks.push([0x544635,u,h*.3,z+20.4,.29,.67*h,.29])
+            hills.push([rand()<.5?0x537d40:0x496738,u,h*.86,z+20.4,h,h,h*.89,u]);bushes.push([0x749847,u,.52,z+20.5,3.1,1.7,2.2])
+          }
           if(t%48===0){
             box(0x292928,u,1.65,z-5,.15,1.32,1.46)
             const dir=centre(u+24)-2*centre(u)+centre(u-24)>0?1:-1
             for(const j of [-1,1])box(0xffb729,u-.11,1.65+j*.22,z-5,.07,.18,.95,0,0,j*dir*.56)
           }
         }
-        if(t%72===0)hills.push([0x495d3c,u,-4,z+114,132,88+35*Math.sin(u),127])
         continue
       }
       const stop=roadside(u,site)
@@ -342,13 +348,7 @@ export function highway(scene,barriers,compression=false){
         }
       }
       if(u%40===0&&Math.abs(toll(u)-u)>12&&(!ks||t<560||settlement(t))){
-        barriers?.add("Lamp post",u,z+7.5,.2,.2)
-        box(0x647584,u,4.6,z+7.5,.16,9.3,.16)
-        box(0x677786,u,9.2,z+7.5,.14,.12,5.8)
-        for(const s of [-1,1]){
-          box(0x626f7b,u,9.13,z+7.5+2.9*s,.48,.19,1.32)
-          bulbs.push([0xe9e4d6,u,9,z+7.5+2.9*s,.45,.10,1.21])
-        }
+        lightPost(u,z+7.5,site)
       }
       if(t===52||t===152){
         const board=sign(town?'शेगाव  Shegaon':city(u),'EXIT '+number(u),true)
@@ -367,12 +367,13 @@ export function highway(scene,barriers,compression=false){
         board.rotation.y=Math.PI/2;group.add(board)
       }
       if(t===340){
+        transportBase(u,site)
         const depot=region%2===0,bz=branch(u)-41
           const yardZ=branch(u)
           // Recess docked boxes behind the manoeuvring apron, clear of fuel lanes.
-          for(const k of [-30,20,30]){
+          for(const k of [-30,-20,10,20,30]){
             const x=u+k,v=yardZ-27
-            box(k===20?0x35536a:0xdcd8c9,x,2.55,v,2.54,2.65,10.6)
+            box(k===20?0x35536a:k===-20?0x914d35:0xdcd8c9,x,2.55,v,2.54,2.65,10.6)
             box(0x252c31,x,1.15,v,2.44,.19,10.65)
             for(const d of [-1,1])box(0x202329,x+d,.58,v-3,.47,1.11,2.28)
             for(const y of [1.47,3.63])box(0xefaa3b,x,y,v+5.32,2.46,.1,.1)
@@ -386,9 +387,9 @@ export function highway(scene,barriers,compression=false){
           box(0x82afbe,u-49,1.9,yardZ-13,3.1,.83,3.1)
           box(0xffac37,u-49,2.7,yardZ-13,3.45,.22,3.5)
           barriers?.add('Gatehouse',u-49,yardZ-13,3,3)
-          for(const side of [-1,1])box(0x445263,u-48,3.32,yardZ-5+side*6,.24,6.65,.26)
+          for(const side of [-1,1])box(0x445263,u-48,3.32,yardZ-5+side*7.5,.24,6.65,.26)
           box(0x124159,u-48,6.63,yardZ-5,.42,.84,12.2)
-          const entry=sign('FREIGHT','20 km/h',false)
+          const entry=sign('KRISHNA TRANSPORT','IN • 20 km/h',false)
           entry.position.set(base-u+48.25,6.68,yardZ-5);entry.rotation.y=Math.PI/2;entry.scale.setScalar(.52);group.add(entry)
         barriers?.add("Depot",u,bz,76,16.35)
         box(depot?0xc4c7c8:0xcca477,u,4,bz,76,8,16)
@@ -426,7 +427,7 @@ export function highway(scene,barriers,compression=false){
         continue
       }
       if(cityBlock&&t%20===0&&Math.abs(t-(region===1?840:100))>36)streets(u,region,site)
-      if(t<480&&t%56===0&&region!==1){
+      if(t<480&&(t<240||t>430)&&t%56===0&&region!==1){
         const h=7+region%4*2+rand()*5
         const at=z- (exit?101:52)
         box(wall,u,h/2,at,24,h,12)
@@ -442,8 +443,11 @@ export function highway(scene,barriers,compression=false){
         box(0x546376,u,height+.84,az,11,1.7,10)
         barriers?.add('Tower',u,az,24,20)
       }
-      if(!urban&&u%80===0&&t>180){
-        for(let row=0;row<6;row++)box([0xbca559,0x91a449,0x888e37,0xb38540][(region+row+Math.floor(t/420))%4],u,.02,z+55+row*8,79,.18,7.6)
+      if(!urban&&t>180&&u%16===0){
+        for(let row=0;row<3;row++){
+          const offset=46+row*17
+          strip(centre,u,u+16,offset,offset+16.4,-.024,[0xb99c57,0x839044,0x81933b,0xa68143][(region+row+Math.floor(t/236))%4],0,true)
+        }
       }
       if(!service&&t>=1000&&t%1000===0){
         const marker=sign(city(next(u)),format(distance(u,next(u)+340)),false)
@@ -509,12 +513,13 @@ export function highway(scene,barriers,compression=false){
             bushes.push([0x577037,u+extra*.58,height*.49,tz-.71,extra,extra*.73,extra])
           }
         }else trees.push([needle,u,height*.63,tz,height*(region%2?.82:.68),height*.97,height*(region%2?.82:.68),spin])
-        if(u%80===0)hills.push([rand()<.5?0x668054:0x597752,u,-4,z+side*(130+rand()*45),154+rand()*85,ridgeHeight(region,t)+rand()*42,89])
       }
     }
+    yield
     district({base,group,box,bulbs,barriers,strip,detail,
       addInstances:(geo,rows)=>{if(rows.length)cityParts.push([geo,rows])}})
     if(detail.length)cityParts.push([cube,detail])
+    if(parked.length)cityParts.push([parkBody,parked],[parkTrim,parked.map(row=>[0xffffff,...row.slice(1)])])
     // One coarse mesh per far tile. Reuse the real footprints and road samples.
     // Omit the underside, small parts and distant shadow passes.
     const rgb=new T.Color()
@@ -565,19 +570,51 @@ export function highway(scene,barriers,compression=false){
     if(ghat(base+100)){
       for(const item of group.children)item.position.y+=rise(base-item.position.x)
     }
+    // Bake the low-detail ridges into the existing far draw.
+    const terrain=yield* reliefSteps(base)
+    yield
+    const cliffStart=distantPos.length/3
+    // Sample the same vertices at 20 m for the skyline. Share seam
+    // normals and avoid a second heightfield build during streaming.
+    const farIndices=[],farFaces=[]
+    if(terrain){
+      const xyz=terrain.attributes.position.array,rgb=terrain.attributes.color.array
+      const stride=terrain.userData.rowStride,rows=tile/stride+1
+      const width=xyz.length/(6*rows),skip=20/stride
+      for(let side=0;side<2;side++)for(let j=0;j<rows;j+=skip)for(let k=0;k<width;k++){
+        const i=(side*rows+j)*width+k
+        farIndices.push(i)
+        const idx=cliffStart+farIndices.length-1,p=idx-width
+        if(j&&k){
+          if(side)farFaces.push(p-1,idx-1,idx,p-1,idx,p)
+          else farFaces.push(p-1,idx,idx-1,p-1,p,idx)
+        }
+        distantPos.push(xyz[3*i],xyz[3*i+1],xyz[3*i+2])
+        distantColors.push(rgb[3*i],rgb[3*i+1],rgb[3*i+2])
+      }
+    }
+    yield
     const proxy=new T.BufferGeometry()
     proxy.setAttribute('position',new T.Float32BufferAttribute(distantPos,3))
     proxy.setAttribute('color',new T.Float32BufferAttribute(distantColors,3))
+    if(terrain)proxy.setIndex(Array.from({length:cliffStart},(_,i)=>i).concat(farFaces))
     proxy.computeVertexNormals()
+    if(terrain){
+      const src=terrain.attributes.normal,normal=proxy.attributes.normal
+      let ix=cliffStart
+      for(const k of farIndices)normal.setXYZ(ix++,src.getX(k),src.getY(k),src.getZ(k))
+    }
     const skyline=new T.Mesh(proxy,horizon)
     skyline.name='Distant district'
+    yield
     const road=new T.BufferGeometry()
     for(const [key,data,n] of [['position',pos,3],['lateralOffset',across,1],['covered',covered,1],['uv',uv,2],['color',colors,3]])road.setAttribute(key,new T.Float32BufferAttribute(data,n))
     road.computeVertexNormals()
     group.add(new T.Mesh(road,surface))
     const levels=[]
-    for(const [geo,rows] of [[fields?cylinder:trunk,trunks],[cube,boxes],[cube,bulbs],[pine,trees],[rock,mesas],[leaves,crowns],[mound,round],[shrub,bushes],...cityParts]){
+    for(const [geo,rows] of [[twin,twins],[single,singles],[fields?cylinder:trunk,trunks],[cube,boxes],[cube,bulbs],[pine,trees],[rock,mesas],[leaves,crowns],[mound,round],[shrub,bushes],...cityParts]){
       if(!rows.length)continue
+      yield
       // Full-size buildings come first so that a shorter instance draw can
       // omit door frames and railings without building another batch.
       let medium=rows.length
@@ -590,20 +627,25 @@ export function highway(scene,barriers,compression=false){
         }
         for(let i=0;i<small.length;i++)rows[medium+i]=small[i]
       }
-      const mesh=new T.InstancedMesh(geo,rows===trunks?bark:rows===bulbs?fixtures:rows===trees||rows===crowns?foliage:geo===cube?facades:solid,rows.length),o=new T.Object3D()
-      rows.forEach(([color,u,y,z,w,h,d,a=0,tilt=0,bank=0],i)=>{
+      const mesh=new T.InstancedMesh(geo,geo===parkBody||geo===parkTrim?facades:rows===twins||rows===singles?zinc:rows===trunks?bark:rows===bulbs?fixtures:rows===trees||rows===crowns||rows===bushes?foliage:geo===cube?facades:solid,rows.length),o=new T.Object3D()
+      const pigment=new T.Color()
+      for(let i=0;i<rows.length;i++){
+        if(i&&i%96===0)yield
+        const [color,u,y,z,w,h,d,a=0,tilt=0,bank=0]=rows[i]
         o.position.set(base-u,y+rise(u),z);o.rotation.set(bank,a,tilt-(w>1&&w<6&&ghat(u)?(rise(u+2)-rise(u-2))/4:0),"YXZ");o.scale.set(w,h,d);o.updateMatrix()
-        mesh.setMatrixAt(i,o.matrix);mesh.setColorAt(i,new T.Color(color))
-      })
+        mesh.setMatrixAt(i,o.matrix);mesh.setColorAt(i,pigment.set(color))
+      }
+      // Avoid a lazy bounds scan on the first visible frame.
+      if(rows.length>96)yield
+      mesh.computeBoundingSphere()
       if(rows===boxes){
-        mesh.computeBoundingSphere()
         mesh.userData.medium=medium
         levels.push([mesh,cube,cube,100])
       }
       if(cityParts.some(p=>p[1]===rows))levels.push([mesh,geo,null,config.world.shopDetail])
       if(rows===trees)levels.push([mesh,pine,farPine,config.performance.treeDetail])
       if(rows===round)levels.push([mesh,mound,farHill,config.performance.sceneryDetail])
-      if(rows===crowns)levels.push([mesh,leaves,farHill,config.performance.treeDetail])
+      if(rows===crowns)levels.push([mesh,leaves,farPine,config.performance.treeDetail])
       if(rows===bushes||rows===bulbs)levels.push([mesh,geo,null,config.performance.sceneryDetail])
       if(rows===boxes)mesh.renderOrder=-2
       if(rows===mesas)mesh.renderOrder=3
@@ -614,12 +656,24 @@ export function highway(scene,barriers,compression=false){
       if(item.matrixAutoUpdate){item.updateMatrix();item.matrixAutoUpdate=false}
     }
     const nearby=group.children.slice()
+    proxy.computeBoundingSphere();road.computeBoundingSphere()
     group.add(skyline)
-    const unregister=barriers?.end()
+    const ranges=terrain&&new T.Mesh(terrain,basalt)
+    if(ranges){
+      terrain.computeBoundingSphere()
+      ranges.name='Deccan escarpment'
+      ranges.renderOrder=3
+      group.add(ranges);nearby.push(ranges)
+    }
+    yield
+    contacts?.begin()
+    for(const args of pending)contacts.add(...args)
+    const unregister=contacts?.end()
     const retire=()=>{
       unregister?.();scene.remove(group);road.dispose()
       for(const obj of group.children){
-        if(obj===skyline)proxy.dispose()
+        if(obj===ranges)terrain.dispose()
+        else if(obj===skyline)proxy.dispose()
         else if(obj.isInstancedMesh)obj.dispose()
         else if(obj.userData.market)obj.geometry.dispose()
         else if(obj.geometry!==road){obj.geometry.dispose();obj.material.map?.dispose();obj.material.dispose()}
@@ -630,23 +684,70 @@ export function highway(scene,barriers,compression=false){
     group.matrixAutoUpdate=false
     prepare?.(group)
     scene.add(group)
+    // Cache fixed transforms only after the tile has its final world origin.
+    group.updateMatrixWorld(true)
+    group.traverse(o=>{o.matrixAutoUpdate=false;o.matrixWorldAutoUpdate=false})
+    // Children never move after assembly. Skip the recursive world update,
+    // including during the mirror pass. Recompute if explicitly transformed.
+    const update=group.updateMatrixWorld
+    group.updateMatrixWorld=function(force){
+      if(this.matrixWorldNeedsUpdate||this.parent!==scene)update.call(this,force)
+    }
     return {group,levels,nearby,skyline,mid:base+length/2,retire}
   }
-  let last,wasRural
+  // Prepare the next 200 m section outside the draw callback. Keep at most
+  // one hidden spare. A missed idle window falls back to the normal build.
+  let last,wasRural,idle=null,priorX,spare=null
+  function cancelSpare(){
+    if(idle!==null)cancelIdleCallback(idle)
+    idle=null
+    spare?.retire()
+    spare=null
+  }
   return (x,z,prepare)=>{
     if(wasRural!==rural){
+      cancelSpare();priorX=undefined
       for(const e of tiles.values())e.retire()
       tiles.clear();last=undefined;wasRural=rural
     }
     const anchor=Math.floor(-x/length)*length
     if(anchor!==last){
+      if(spare&&Math.abs(spare.key-anchor)<=length*3&&!tiles.has(spare.key)){
+        tiles.set(spare.key,spare);spare=null
+      }
+      cancelSpare()
       for(const [key,entry] of tiles)if(Math.abs(key-anchor)>length*3){entry.retire();tiles.delete(key)}
       for(let key=anchor-length*3;key<=anchor+length*3;key+=length){
         if(!tiles.has(key))tiles.set(key,build(key,prepare))
       }
       last=anchor
     }
-    banks(x);land.position.y=-.05;land.position.z=Math.round(z/70)*70
+    if(typeof requestIdleCallback==='function'&&idle===null&&!spare&&priorX!==undefined&&priorX!==x){
+      const forward=x<priorX
+      const remaining=forward?anchor+length+x:-x-anchor
+      if(remaining<104){
+        const key=anchor+(forward?4:-4)*length
+        const task=assemble(key,prepare)
+        const slice=deadline=>{
+          idle=null
+          if(rural!==wasRural||tiles.has(key)||last!==anchor)return
+          const until=performance.now()+1.8
+          while(deadline.timeRemaining()>1.5&&performance.now()<until){
+            const step=task.next()
+            if(step.done){
+              spare=step.value
+              spare.key=key
+              spare.group.visible=false
+              return
+            }
+          }
+          idle=requestIdleCallback(slice)
+        }
+        idle=requestIdleCallback(slice)
+      }
+    }
+    priorX=x
+    banks(x);land.position.y=linkAt(-x)?-.125:-.05;land.position.z=Math.round(z/70)*70
     for(const {group,levels,nearby,skyline,mid} of tiles.values()){
 
       const distance=Math.abs(x+mid)-length/2
@@ -657,6 +758,7 @@ export function highway(scene,barriers,compression=false){
         group.userData.initialized=true
         for(const obj of nearby)obj.visible=!farOnly
         skyline.visible=farOnly
+
       }
       if(!farOnly)for(const [mesh,near,far,limit] of levels){
         const detailed=distance<limit
@@ -665,7 +767,7 @@ export function highway(scene,barriers,compression=false){
         mesh.visible=detailed||!!far
         mesh.geometry=distance<limit?near:far||near
         if(mesh.userData.medium!==undefined)mesh.count=distance<limit?mesh.instanceMatrix.count:mesh.userData.medium
-        if(near===pine||near===leaves)mesh.material=distance<limit?foliage:near===pine?distant:solid
+
       }
     }
   }

@@ -91,15 +91,6 @@ export function coach(cab,van,glass,wheels){
     box(steel,0,1.25,0,.31,.038,.28)
     return done()
   })
-  const tread=batch(cab,'Traction bands')
-  for(let j=0;j<36;j++){
-    const a=j*Math.PI/18
-    tread.box(0x252629,.549*Math.cos(a),.549*Math.sin(a),0,.012,.074,.347,0,a)
-  }
-  tread.add(new T.TorusGeometry(.458,.014,6,48),0x333538,0,0,.182)
-  const tyre=tread.done();cab.remove(tyre)
-  const rubber=new T.InstancedMesh(tyre.geometry,tyre.material,12)
-  rubber.instanceMatrix=wheels.instanceMatrix;rubber.frustumCulled=false;cab.parent.add(rubber)
   const seat=batch(cab,'Quilted sleeper')
   for(const z of [-.57,.57]){
     seat.box(cloth,-3.49,2.09,z,.57,.18,.51,.087)
@@ -109,7 +100,7 @@ export function coach(cab,van,glass,wheels){
   }
   seat.box(0x233345,-2.84,2.27,0,.6,.21,2.22,.08)
   seat.box(0xb9c8c7,-2.85,2.41,-.79,.46,.14,.52,.069)
-  for(let j=0;j<3;j++)seat.box(black,-4.14,1.975,.34+j*.2,.052,.195,.11,.016,-.32)
+  for(let j=0;j<3;j++)seat.box(black,-4.14,1.975,-.34-j*.2,.052,.195,.11,.016,-.32)
   const upholstery=seat.done()
   const lever=batch(cab,'Shift lever')
   lever.tube(steel,0,.148,0,.011,.296)
@@ -119,22 +110,22 @@ export function coach(cab,van,glass,wheels){
   lever.tube(steel,0,.279,0,.03,.008)
   lever.tube(0xc3c9c9,0,.345,0,.017,.003)
   const stick=lever.done()
-  stick.position.set(-3.975,2.075,-.012)
+  stick.position.set(-3.975,2.075,.012)
   const grip=new T.Vector3()
   const smooth=T.MathUtils.smoothstep
   const gate=g=>g<0?-.16:(Math.floor((g-1)/2)-1.5)*.081
   const row=g=>g%2===1?.15:-.15
   const person=batch(cab,'Seated driver')
-  person.oval(0x253c50,-3.44,2.49,.57,.164,.37,.26)
-  person.tube(0x955635,-3.47,2.81,.57,.087,.17)
-  person.oval(0xb07450,-3.509,2.953,.57,.139,.18,.129)
-  person.oval(0x2a201f,-3.483,3.045,.57,.15,.116,.14)
-  person.oval(0xb07450,-3.648,2.94,.57,.034,.039,.022)
+  person.oval(0x253c50,-3.44,2.49,-.57,.164,.37,.26)
+  person.tube(0x955635,-3.47,2.81,-.57,.087,.17)
+  person.oval(0xb07450,-3.509,2.953,-.57,.139,.18,.129)
+  person.oval(0x2a201f,-3.483,3.045,-.57,.15,.116,.14)
+  person.oval(0xb07450,-3.648,2.94,-.57,.034,.039,.022)
   for(const side of [-1,1]){
-    person.oval(black,-3.638,2.984,.57+.05*side,.014,.01,.017)
-    person.oval(0xa46d4b,-3.48,2.945,.57+.124*side,.031,.042,.021)
-    person.oval(0x26394a,-3.464,2.49,.57+side*.275,.116,.224,.102)
-    person.oval(0x1a2028,-3.658,2.216,.57+side*.14,.31,.095,.11)
+    person.oval(black,-3.638,2.984,-.57+.05*side,.014,.01,.017)
+    person.oval(0xa46d4b,-3.48,2.945,-.57+.124*side,.031,.042,.021)
+    person.oval(0x26394a,-3.464,2.49,-.57+side*.275,.116,.224,.102)
+    person.oval(0x1a2028,-3.658,2.216,-.57+side*.14,.31,.095,.11)
   }
   const driver=person.done()
   const fan=batch(cab,'Dash fan')
@@ -143,10 +134,10 @@ export function coach(cab,van,glass,wheels){
     fan.box(0x627483,0,.054*Math.cos(a),.054*Math.sin(a),.015,.094,.031,.006,0,a)
   }
   fan.tube(black,0,0,0,.027,.04,0,half)
-  const blades=fan.done();blades.position.set(-4.335,2.59,-.39)
+  const blades=fan.done();blades.position.set(-4.335,2.59,.39)
   const cage=batch(cab,'Fan housing')
-  cage.add(new T.TorusGeometry(.115,.009,6,32),steel,-4.335,2.59,-.39,0,half)
-  cage.box(black,-4.335,2.449,-.39,.045,.088,.044)
+  cage.add(new T.TorusGeometry(.115,.009,6,32),steel,-4.335,2.59,.39,0,half)
+  cage.box(black,-4.335,2.449,.39,.045,.088,.044)
   cage.done()
   const legs=batch(van,'Landing gear')
   for(const side of [-1,1]){
@@ -177,7 +168,6 @@ export function coach(cab,van,glass,wheels){
     chiller.visible=!!s.cold
     struts.scale.y=s.parked?1:.45
     driver.visible=!inside
-    rubber.visible=!inside;rubber.instanceMatrix=wheels.instanceMatrix
     blades.rotation.x=s.fanAngle||0
     const t=s.shift>0?1-s.shift/(s.shiftDuration||config.truck.shiftTime):1
     const from=s.fromGear||s.gear

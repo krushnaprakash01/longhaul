@@ -1,5 +1,8 @@
+import {parkRig} from './world/depot.js'
+import {studio} from './ui/studio.js'
+import {surfaceLevel,roadNote,spur,nextYard,scaleHere,graph} from './world/network.js'
 import {movingDetails,patrol,crossing,railwayStop,guidance28,amenity,stopHere} from './world/india.js'
-import {rise,tangent,dirtPath,tracksAt} from './world/route.js'
+import {rise,tangent,dirtPath,tracksAt,ghat} from './world/route.js'
 import {contract,startOrder,marshal,hitchHint,tripTick,clockText,speedLimit} from './missions/orders.js'
 import {trip,fill,topUp,atPump,updateTrip,guidance,tankFull} from './services.js'
 import {rainLayer,weatherNames,bladeNames} from './render/rain.js'
@@ -17,7 +20,7 @@ import {bay} from './missions/bay.js'
 import * as T from '../vendor/three.module.min.js'
 import {config} from './config.js'
 import {lighting} from './render/lighting.js'
-import {truck} from './vehicle/truck.js'
+import {truck,wheelMotion} from './vehicle/truck.js'
 import {views} from './cameras/view.js'
 import {highway} from './world/highway.js'
 import {controls} from './input/controls.js'
@@ -101,6 +104,7 @@ function applyLevel(level){
     renderer.setAnimationLoop(frame)
   }else light.dispose()
   preset=value;q=target
+  setTruckLow(preset==='Low')
   light=lighting(renderer,scene,cab,q)
   light.time(period)
   lite.checked=level===0
@@ -112,7 +116,8 @@ let context=canvas.getContext('webgl2',options(q.antialias))
 if(!context)throw Error('WebGL 2 unavailable')
 let renderer=new T.WebGLRenderer({canvas,context})
 await window.boot?.(38,'Loading truck')
-const {scene,cab,pose,styleRig}=await truck()
+const {scene,cab,pose,writeWheels,styleRig,setTruckLow}=await truck()
+setTruckLow(preset==='Low')
 const barriers=obstacles(),job=dispatch()
 const moveWorld=highway(scene,barriers,renderer.extensions.has('WEBGL_compressed_texture_s3tc'))
 let cars=fleet()
@@ -124,8 +129,9 @@ await window.boot?.(58,'Building roads')
 moveWorld(0,0)
 await window.boot?.(76,'Lighting the sky')
 let light=lighting(renderer,scene,cab,q)
-const camera=views(renderer,scene,cab,canvas)
-let lights=false,roll=0,prevRoll=0
+const camera=views(renderer,scene,cab,canvas,writeWheels)
+let lights=false,roll=0
+const rolling=wheelMotion()
 function setTime(name){
   period=name
   light.time(name)
@@ -135,7 +141,7 @@ function setTime(name){
 }
 setTime(period)
 let loaded=true,s=spawn(),prev={...s},paused=true,notice='',until=0
-let drawn=-1
+let drawn=-1,photo=null
 let last=0,start=0,count=0,bank=0
 function serviceHUD(){
   el('roadStop').hidden=!amenity(s)||!!s.speed
@@ -150,14 +156,15 @@ function serviceHUD(){
   const pressure=(Number(bar)<6?'Low air · ':'')+bar+' bar'+(s.retarder?(s.retarding?' · EB active':' · EB ready'):'')
   if(instruments.textContent!==pressure)instruments.textContent=pressure
   instruments.classList.toggle('over',Number(bar)<6)
-  el('shiftPad').hidden=!s.manual||s.gear<0
+  setHidden(el('shiftPad'),!s.manual||s.gear<0)
   const roadLabel=indicator+' '+(s.off?'Engine off':kmh+' / '+limit+' km/h')+warning
   if(el('limit').textContent!==roadLabel)el('limit').textContent=roadLabel
   el('limit').classList.toggle('over',!!warning)
-  const freight=active?job.order.name+' · '+condition+'% · '+clockText(job.order.seconds):''
+  const yard=job.route==='yard'&&job.phase!=='free'
+  const freight=yard?(job.phase==='pickup'?'Weighbridge pickup':(s.mass-config.truck.tare)/1000+' t · '+condition+'%')+' · '+format(job.target+s.x):active?job.order.name+' · '+condition+'% · '+clockText(job.order.seconds):''
   if(el('freight').textContent!==freight)el('freight').textContent=freight
-  el('freight').hidden=!active
-  el('couple').hidden=!s.parked
+  setHidden(el('freight'),!active&&!yard)
+  setHidden(el('couple'),!s.parked)
   if(!paused){
     const fuelText='Diesel '+run.fuel.toFixed(1)+' L'
     if(el('diesel').textContent!==fuelText)el('diesel').textContent=fuelText
@@ -176,6 +183,8 @@ function serviceHUD(){
   el('wiper').textContent='B · Wipers '+bladeNames[run.wiper]
   el('account').textContent='Diesel '+run.fuel.toFixed(1)+' / '+config.services.capacity+' L · Wallet ₹'+run.wallet+' · FASTag ₹'+run.tag+' · Tolls '+run.tolls
   el('fuel').textContent=here?(tankFull(run)?'Tank full':'F · Fill diesel'):run.fuel===0?'F · Roadside diesel':'F · Find diesel'
+  el('repair').hidden=!here||!!s.speed||(s.health??100)>=100
+  el('repair').textContent='Repair ₹'+Math.ceil((100-(s.health??100))*30)
   el('topUp').disabled=run.wallet<config.services.reload
 }
 function hud(){
@@ -189,9 +198,9 @@ function hud(){
   const active=job.phase!=='free'
   const next=pickup(-s.x)
   const goal=!active&&!job.completed?nameOf(next)+' → '+nameOf(following(next)):objective(job,s)
-  const pay=active?(config.delivery.reward-job.penalty)+' credits · '+(job.phase==='pickup'?'Empty':config.truck.payload/1000+' t'):onDirt(-s.x,s.z)?'Farm road · Start job here':rural?village(-s.x)+' / '+(gravel(-s.x)?'Gravel':'Paved')+' / Keep right':
+  const pay=active?(config.delivery.reward-job.penalty)+' credits · '+(job.phase==='pickup'?'Empty':(s.mass-config.truck.tare)/1000+' t'):nextYard(-s.x,s.z)!=null?'J · Yard haul':onDirt(-s.x,s.z)?'Farm road · Start job here':rural?village(-s.x)+' / '+(gravel(-s.x)?'Gravel':'Paved')+' / Keep right':
     job.completed?'Next pickup · '+nameOf(next):config.truck.payload/1000+' t · '+config.delivery.reward+' credits'
-  document.querySelector('.dispatch').hidden=!active
+  setHidden(document.querySelector('.dispatch'),!active)
   const fields={goal,pay,job:active?'Cancel':'Start job',load:loaded?'Cargo '+config.truck.payload/1000+' t':'Empty'}
   for(const [id,value] of Object.entries(fields))if(el(id).textContent!==value)el(id).textContent=value
   if(el('load').disabled!==active)el('load').disabled=active
@@ -202,7 +211,10 @@ const lite=el('lite')
 lite.checked=preference==='Auto'&&initial===0
 el('liteLabel').hidden=preset!=='Low'
 const resolution=el('resolution')
-try{const h=localStorage.getItem('longhaul.height');if(['540','720','1080','1440'].includes(h))resolution.value=h}catch{}
+// Default a Full HD desktop to 1080p. Honour explicit compatibility choices.
+if(!handheld&&screen.width*devicePixelRatio>=1920&&screen.height*devicePixelRatio>=1080)resolution.value='1080'
+try{const h=localStorage.getItem('longhaul.height');if(['0','540','720','1080','1440'].includes(h))resolution.value=h}catch{}
+if(Number(resolution.value))lite.checked=false
 resolution.onchange=()=>{
   lite.checked=false
   try{localStorage.setItem('longhaul.height',resolution.value)}catch{}
@@ -283,7 +295,7 @@ rig.onchange=()=>{
 tour.onchange=()=>{
   setRural(tour.selectedIndex===1)
   for(const tag of [el('orders'),el('spotField'),el('cityField'),el('routeList'),el('delivery')])tag.hidden=rural
-  el('subtitle').textContent='V30 · '+(rural?format(remaining(0))+' · Gravel & speed humps':'14 depots · Point to point')
+  el('subtitle').textContent='V31 · '+(rural?format(remaining(0))+' · Gravel & speed humps':'14 depots · Expressways & yard runs')
   el('drive').firstChild.nodeValue=rural?'Start tour ':'Free drive '
   origin.onchange()
 }
@@ -291,11 +303,12 @@ const startAt=cities.indexOf(selection.get('city'))
 if(startAt>=0)origin.value=String(startAt)
 rig.onchange()
 tour.onchange()
+if(selection.get('menu')==='studio')studio()
 let lastSave=0
 function checkpoint(){
   if(panel.mode==='home')return
   const ok=writeSave(finished?null:{s,job,cars,run,start:startCity,rural,rig:rig.selectedIndex,
-    camera:camera.index,period,lights,roll,walkTime})
+    camera:photo?.index??camera.index,period,lights,roll,wheelPhases:rolling.save(),walkTime})
   el('saveState').textContent=ok?(finished?'Journey complete':'Saved on this device'):'Storage unavailable · Keep this tab open'
   lastSave=performance.now()
 }
@@ -305,7 +318,7 @@ function restore(data){
   rig.selectedIndex=data.rig
   rig.onchange();tour.onchange()
   run=trip(data.run)
-  s=data.s;prev={...s};roll=prevRoll=data.roll;walkTime=data.walkTime
+  s=data.s;prev={...s};roll=data.roll;rolling.reset(roll,data.wheelPhases);walkTime=data.walkTime
   delete job.order;delete job.receipt;Object.assign(job,data.job)
   loaded=s.mass>config.truck.tare
   cars=data.cars
@@ -347,7 +360,10 @@ function resetRig(){
   finished=false
   el('resume').hidden=false
   s=recover(job,loaded,-s.x)
-  if(job.phase==='free'){s.x=rural?0:-starts[startCity];s.z=centre(-s.x)}
+  if(job.phase==='free'){
+    s.x=rural?0:-starts[startCity];s.z=centre(-s.x)
+    if(!rural&&!selection.has('bench')&&!selection.has('practice'))parkRig(s,startCity)
+  }
   if(selection.get('practice')==='tunnel'&&!rural&&job.phase==='free'&&config.route.tunnels[startCity]){
     const u=starts[startCity]+config.route.tunnels[startCity][0]-80
     s.x=-u;s.z=centre(u);s.yaw=s.tail=Math.atan(centre(u+.5)-centre(u-.5))
@@ -355,9 +371,50 @@ function resetRig(){
   if(job.order&&job.phase==='pickup')marshal(job,s)
   if(job.order&&job.phase==='delivery')s.cold=job.order.cold
   cars=fleet(-s.x)
-  prev={...s};bank=0;until=0;roll=prevRoll=0
+  prev={...s};bank=0;until=0;roll=0;rolling.reset()
+}
+// Stay in the paused scene. Only a changed lens needs a new frame.
+function photoControls(clean){
+  el('photoBar').hidden=clean
+  el('photoRestore').hidden=!clean
+  el(clean?'photoRestore':'photoCamera').focus?.()
+}
+el('photoCapture').onclick=()=>{
+  if(!photo)return
+  photo.capture=true;drawn=-1
+}
+el('photoClean').onclick=()=>photoControls(true)
+el('photoRestore').onclick=()=>photoControls(false)
+el('photoCamera').onclick=()=>action('view')
+el('photoBack').onclick=()=>action('pause')
+el('photoOpen').onclick=()=>{
+  if(!paused||panel.mode!=='pause'||photo)return
+  photo={index:camera.index,angle:camera.angle}
+  const u=-s.x
+  el('photoTitle').textContent=rural?'Bavaria':ghat(u)?'घाटवाट':onDirt(u,s.z)?'गावाकडची वाट':'महामार्ग'
+  el('photoRoute').textContent=(rural?'Farm road':city(u)+' → '+city(following(u)+.1))+' · '+weatherNames[run.rain]
+  el('overlay').inert=true
+  document.body.classList.toggle('photoOpen',true)
+  el('postcard').hidden=false
+  photoControls(false)
 }
 function action(k){
+  if(photo){
+    if(k==='view')el('photoCamera').textContent='C · '+camera.toggle()
+    else if(k==='pause'){
+      if(el('photoBar').hidden)return photoControls(false)
+      if(camera.index!==photo.index||camera.angle!==photo.angle)camera.toggle(photo.index,photo.angle)
+      photo=null
+      el('postcard').hidden=true
+      el('overlay').inert=false
+      document.body.classList.toggle('photoOpen',false)
+      el('photoCamera').textContent='C · Camera'
+      el('photoOpen').focus?.()
+    }else return
+    document.body.classList.toggle('inside',camera.inside)
+    drawn=-1
+    return
+  }
   if(finished&&['pause','resume','job'].includes(k)){if(k==='pause')panel.back();return}
   if(rural&&k==='delivery')return
   if(k==='hide'){checkpoint();if(!paused)mode('pause');return}
@@ -381,29 +438,39 @@ function action(k){
     resetRig()
     if(!startOrder(job,s,startCity,el('cargoChoice').selectedIndex))return
     const prior=readSave()
+    job.preferSpur=el('routing').selectedIndex===1
     run=trip(prior?.run);run.paid=-1;run.tolls=0
     job.completed=prior?.job.completed||job.completed
     job.earned=prior?.job.earned||job.earned
     s.health=prior?.s.health??100;s.fatigue=prior?.s.fatigue||0
     cars=fleet(-s.x);prev={...s};loaded=false
-    mode('drive');checkpoint();tell('R · Reverse 9 m · Stop · K to couple')
+    mode('drive');checkpoint();tell('E · Start engine · R · Reverse 9 m · K to couple')
     return
   }
   if(k==='drive'||k==='delivery'||k==='resume'||k==='restart'){
     if(k==='drive'||k==='delivery'){
+      if(!rural&&(k==='delivery'||!el('waypoint').selectedIndex)&&!selection.has('practice')&&!selection.has('bench')){
+        resetRig()
+        parkRig(s,startCity);prev={...s};cars=fleet(-s.x)
+      }
       if(k==='drive'&&!rural&&el('waypoint').selectedIndex){
+        s.off=false
         const id=el('waypoint').selectedIndex
-        if(id===4&&!config.india.ghats.includes(startCity)||id!==5&&startCity===13){
+        if((id===4||id===10)&&!config.india.ghats.includes(startCity)||id!==5&&startCity===13){
           origin.value='7';origin.onchange()
         }
-        const base=starts[startCity],route=id===5?dirtPath:centre
-        const u=base+[0,4856,5050,5284,6040,tracksAt(base)[0][0]+350][id]
-        s.x=-u;s.z=route(u)-(id===1?7:0);s.yaw=s.tail=tangent(route,u)
-        s.heave=rise(u);s.trail=rise(u-9.6)
+        if((id===6&&!graph.byLeg[startCity][0]?.express)||(id===9&&graph.byLeg[startCity][0]?.kind==='mill')){
+          origin.value=id===6?'2':'1';origin.onchange()
+        }
+        const base=starts[startCity],route=id>=8?spur:id===5?dirtPath:centre
+        const u=base+[0,4856,5050,5284,6040,tracksAt(base)[0][0]+350,12880,11920,13240,12860,13628][id]
+        s.off=false;s.x=-u;s.z=route(u)+(id>=8?1.55:id===1?-7:0);s.yaw=s.tail=tangent(route,u)
+        s.heave=rise(u)+surfaceLevel(u,s.z);s.trail=rise(u-9.6)+surfaceLevel(u-9.6,s.z)
         cars=fleet(u);prev={...s}
       }
       const prior=readSave()
       run=trip()
+      if(!rural&&k==='drive'&&el('waypoint').selectedIndex===9)run.rain=2
       if(prior?.run){
         run.wallet=prior.run.wallet;run.tag=prior.run.tag
         job.completed=prior.job.completed;job.earned=prior.job.earned
@@ -412,11 +479,17 @@ function action(k){
     }
     if(k==='restart'){const {fatigue,health,manual,retarder}=s;resetRig();Object.assign(s,{fatigue,health,manual,retarder})}
     mode('drive')
-    if(k==='delivery')action('job')
+    if(k==='delivery'&&!rural){
+      const order=contract(startCity,el('cargoChoice').selectedIndex)
+      Object.assign(job,{order,route:'',phase:'delivery',target:order.dest,penalty:0,contact:false,preferSpur:el('routing').selectedIndex===1})
+      s.cold=order.cold;s.mass=config.truck.tare+config.truck.payload;loaded=true
+      tell('E · Start engine · '+order.name+' → '+order.place+' · ₹'+order.fee)
+    }else if(k==='delivery')action('job')
+    else if(k==='drive'&&s.off)tell('KRISHNA TRANSPORT · E to start · Exit straight ahead')
     checkpoint()
     return
   }
-  if(paused&&!(panel.mode==='pause'&&['stopHere','manual','engineBrake','view','time','lights','job','load','weather','wiper','fuel','topUp','engine','fan','signalL','signalR','couple','rest'].includes(k))){
+  if(paused&&!(panel.mode==='pause'&&['stopHere','manual','engineBrake','view','time','lights','job','load','weather','wiper','fuel','topUp','repair','engine','fan','signalL','signalR','couple','rest'].includes(k))){
     if(k==='reset'&&panel.mode==='pause')action('restart')
     return
   }
@@ -464,6 +537,12 @@ function action(k){
     tell('Wipers · '+bladeNames[run.wiper])
   }else if(k==='fuel'){
     tell(fill(run,s))
+  }else if(k==='repair'){
+    const cost=Math.ceil((100-(s.health??100))*30)
+    if(s.speed||!atPump(s)||cost<=0)return
+    if(run.wallet<cost){el('pauseDetails').textContent='Insufficient balance';return}
+    run.wallet-=cost;s.health=100
+    el('pauseDetails').textContent='Truck serviced · −₹'+cost
   }else if(k==='topUp'){
     tell(topUp(run))
   }else if(k==='time')setTime(times[(times.indexOf(period)+1)%times.length])
@@ -480,7 +559,8 @@ function action(k){
   }else if(k==='job'){
     if(s.speed!==0)return tell('Stop before changing jobs')
     if(job.phase==='free'){
-      const target=rural||onDirt(-s.x,s.z)?-s.x+config.localHaul.approach+config.localHaul.run:following(pickup(-s.x))+340
+      const yard=nextYard(-s.x,s.z)
+      const target=yard!=null?yard+2400:rural||onDirt(-s.x,s.z)?-s.x+config.localHaul.approach+config.localHaul.run:following(pickup(-s.x))+340
       if(target>end-24)return tell('Final depot · Choose another start city')
       accept(job,s)
       loaded=false
@@ -518,25 +598,32 @@ function render(a,keys){
   const head=camera.motion.frame(a,body)
   const tunnel=inTunnel(-x,12)
   s.fuel=run.fuel
-  pose(x,z,yaw,tail,mix('steer'),prevRoll+(roll-prevRoll)*a,s,keys.brake||s.chamber>.1||s.hold>0,lights||tunnel,camera.inside,body,head.wheel)
+  pose(x,z,yaw,tail,mix('steer'),rolling.sample(a),s,keys.brake||s.chamber>.1||s.hold>0,lights||tunnel,camera.inside,body,head.wheel)
   moveWorld(x,z,light.prepare)
   details28(s,walkTime+bank)
   people(-x,z,walkTime+bank,period)
-  showCars(cars,a,period!=='Day'||tunnel||run.rain===2,x,z)
+  const nightTraffic=period!=='Day'||tunnel||run.rain===2
 
-  if(!paused){map(s,cars,job);sound.drive(s,keys,camera.inside,tunnel,run.rain,!run.fuel||s.off)}
+  if(!paused)sound.drive(s,keys,camera.inside,tunnel,run.rain,!run.fuel||s.off)
   light.tick(x,z,lights||tunnel,run.rain)
-  const glass=camera.draw(x,z,yaw,tail,head)
+  const glass=camera.draw(x,z,yaw,tail,head,(eye,rear)=>showCars(cars,a,nightTraffic,x,z,preset==='Low'?eye:null,rear))
+  if(!paused)map(s,cars,job,camera.mirrorUpdated)
   rainDraw(s,run,camera.inside,tunnel&&inTunnel(-x),walkTime+bank,preset==='Low',glass)
   const now=performance.now()
-  if(now<nextHud)return
-  nextHud=now+1000/config.performance.hudHz
+  const interval=1000/config.performance.hudHz
+  if(now<nextHud||(!paused&&camera.mirrorUpdated&&nextHud&&now-nextHud<16))return
+  nextHud=(now-nextHud>interval?now:nextHud)+interval
   hud()
-  el('speed').textContent=Math.round(Math.abs(s.speed)*3.6)
-  el('gear').textContent=gearLabel(s)
-  el('details').textContent=Math.round(s.rpm)+' rpm · '+Math.round(s.distance)+' m · '+Math.round(Math.abs(yaw-tail)*180/Math.PI)+'°'
-  el('status').textContent=paused?'':performance.now()<until?notice:
-    (s.parked?'':guidance28(s)||guidance(run,s))||forkHint(-s.x,s.z)||(rural&&-s.x>=4800?'Tour complete · '+format(s.distance):rural&&stretch(-s.x)<45?'Speed hump · 15 km/h':s.limited&&s.gear<0?'Hitch limit · Shift to D and pull forward':'')
+  hudText('speed',Math.round(Math.abs(s.speed)*3.6))
+  hudText('gear',gearLabel(s))
+  hudText('details',Math.round(s.rpm)+' rpm · '+Math.round(s.distance)+' m · '+Math.round(Math.abs(yaw-tail)*180/Math.PI)+'°')
+  hudText('status',paused?'':performance.now()<until?notice:
+    (s.parked?'':guidance28(s)||guidance(run,s))||forkHint(-s.x,s.z)||(scaleHere(-s.x,s.z)&&!s.speed?'Gross '+(s.mass/1000).toFixed(1)+' t':job.phase==='free'&&nextYard(-s.x,s.z)!=null&&!s.speed?'J · Accept yard haul':roadNote(-s.x,s.z))||(rural&&-s.x>=4800?'Tour complete · '+format(s.distance):rural&&stretch(-s.x)<45?'Speed hump · 15 km/h':s.limited&&s.gear<0?'Hitch limit · Shift to D and pull forward':''))
+}
+function setHidden(node,hidden){if(node.hidden!==hidden)node.hidden=hidden}
+function hudText(id,value){
+  const node=el(id),text=String(value)
+  if(node.textContent!==text)node.textContent=text
 }
 canvas.onwebglcontextlost=()=>{renderer.setAnimationLoop(null);el('status').textContent='Graphics lost · Reload the page'}
 let nextHud=0
@@ -548,17 +635,21 @@ function frame(now){
   last=now
   while(bank>=config.step){
     Object.assign(prev,s)
-    prevRoll=roll
     const cross=crossing(s,config.step,cars)
     advance(cars,-s.x,bodies(s),config.step,cross)
     const toGo=end+s.x
     const braking=railwayStop(s,cross)||toGo<1+s.speed*s.speed/5&&s.speed>0
     const controls={...keys,ghatAssist:assist.checked,gas:keys.gas&&!s.off&&run.fuel>0,brake:s.off||keys.brake||braking||!run.fuel,rain:run.rain&&!inTunnel(-s.x)?run.rain:0}
+    s.wetRoad=run.rain===2
     tripTick(job,s,config.step)
     const hit=driveTick(s,prev,controls,barriers,cars)
     const ticket=patrol(s,prev,run)
     if(ticket){tell(ticket);checkpoint()}
     const receipt=updateTrip(run,s,prev,controls)
+    if(job.phase==='delivery'&&(prev.health??100)>(s.health??100)&&!hit){
+      const shock=(prev.health??100)-s.health
+      job.penalty=Math.min(config.delivery.reward,job.penalty+shock*6)
+    }
     if(receipt){tell(receipt);checkpoint()}
     if(-s.x>=end-1.1&&s.speed>=0){
       s.speed=0
@@ -579,20 +670,35 @@ function frame(now){
       checkpoint()
     }
     if(hit)sound.hit(hit.speed)
+    rolling.step(prev,s)
     roll+=(s.distance-prev.distance)*(s.gear<0?-1:1)/config.truck.radius
     walkTime+=config.step
     bank-=config.step
   }
   if(!paused&&now-lastSave>=config.saveMs)checkpoint()
   render(bank/config.step,keys)
+  if(photo?.capture){
+    photo.capture=false
+    const shot=document.createElement('canvas')
+    shot.width=canvas.width;shot.height=canvas.height
+    const g=shot.getContext('2d')
+    g.drawImage(canvas,0,0)
+    if(!el('rain').hidden)g.drawImage(el('rain'),0,0,shot.width,shot.height)
+    shot.toBlob(blob=>{
+      if(!blob)return
+      const a=document.createElement('a')
+      a.href=URL.createObjectURL(blob);a.download='Longhaul-'+Date.now()+'.png'
+      a.click();setTimeout(()=>URL.revokeObjectURL(a.href),30000)
+    })
+  }
   if(paused)return
   if(!start){start=now;count=0}
   if(now-start>=config.sampleMs){
     const rate=count*1000/(now-start)
     samples[seconds++%samples.length]=rate
-    el('fps').textContent=Math.round(rate)
+    hudText('fps',Math.round(rate))
     if(preference==='Auto'&&!document.hidden){
-      const target=tune(currentLevel(),rate,seconds,s.speed!==0)
+      const target=Math.max(Number(resolution.value)?1:0,tune(currentLevel(),rate,seconds,s.speed!==0))
       if(target!==currentLevel())setTimeout(()=>{
         if(paused||preference!=='Auto'||document.hidden)return
         if(applyLevel(target)){

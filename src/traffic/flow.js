@@ -1,3 +1,4 @@
+import {closure,spur,widening} from '../world/network.js'
 import {inTunnel,workZone,tracksAt,dirtPath,forkAt,corridor,sector,rural,stretch,gravel,centre,tangent,local} from '../world/route.js'
 import {box,overlaps} from '../sim/contact.js'
 import {config} from '../config.js'
@@ -28,10 +29,19 @@ function assignRoad(car,u){
     }
   }
 }
+export function laneShift(car,u){
+  if(car.dir===1&&closure(u)){
+    const t=local(u),f=Math.min(1,(t-6000)/400,(9400-t)/400)
+    return -(car.lane===0?1.55:2.25)*f*f*(3-2*f)
+  }
+  if(!car.outer||car.farm)return 0
+  return (car.lane===0?-1:1)*widening(u)
+}
 function place(car,u){
-  const road=car.farm?dirtPath:centre
-  const angle=tangent(road,u)
-  car.u=u;car.z=road(u)+car.lane
+  const road=car.dir===1&&closure(u)?spur:car.farm?dirtPath:centre
+  const shift=laneShift(car,u)
+  const angle=shift?Math.atan(road(u+.5)-road(u-.5)+laneShift(car,u+.5)-laneShift(car,u-.5)):tangent(road,u)
+  car.u=u;car.z=road(u)+car.lane+shift
   car.c=Math.cos(angle);car.s=Math.sin(angle)
 
 }
@@ -45,7 +55,7 @@ export function fleet(origin=0,count=settings.perLane){
       const [length,width]=settings.dimensions[type],van=type===2
       const normal=(rural?11:settings.speeds[laneIndex])-(i%3)*1.1
       const cruise=Math.min(normal,limits[type])
-      const car={...box(0,0,0,length,width,'Traffic'),type,dir,lane,van,cruise,speed:!rural&&sector(u)===0&&local(u)<175?Math.min(11.1,cruise):cruise,braking:false}
+      const car={...box(0,0,0,length,width,'Traffic'),type,dir,lane,van,cruise,outer:!rural&&(lane===0||lane===15)&&i%2===0,speed:!rural&&sector(u)===0&&local(u)<175?Math.min(11.1,cruise):cruise,braking:false}
       assignRoad(car,u)
       place(car,u)
       if(car.farm)car.speed=Math.min(10,car.cruise)
@@ -102,9 +112,9 @@ export function advance(cars,origin,truck,dt=config.step,cross=null){
     for(const body of truck){
       const d=(body.u-car.u)*car.dir
       if(d<=0||d>110)continue
-      if(Math.abs((car.farm?body.z-dirtPath(body.u):body.offset)-car.lane)<body.span+car.b+.22)gap=Math.min(gap,d-body.a-car.a)
+      if(Math.abs((car.dir===1&&closure(body.u)?body.z-spur(body.u):car.farm?body.z-dirtPath(body.u):body.offset)-car.lane-laneShift(car,body.u))<body.span+car.b+.22)gap=Math.min(gap,d-body.a-car.a)
     }
-    let limit=car.farm?Math.min(10,car.cruise):inTunnel(car.u,60)?Math.min(13.8,car.cruise):car.cruise
+    let limit=car.dir===1&&closure(car.u)?Math.min(8,car.cruise):car.farm?Math.min(10,car.cruise):inTunnel(car.u,60)?Math.min(13.8,car.cruise):car.cruise
     if(!rural){
       const look=car.u+car.dir*75
       if((sector(look)===0&&local(look)<175)||(sector(car.u)===0&&local(car.u)<175))limit=Math.min(limit,11.1)

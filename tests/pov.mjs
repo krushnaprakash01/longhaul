@@ -3,6 +3,7 @@ import {driverMotion,views} from '../src/cameras/view.js'
 import {spawn,step} from '../src/sim/drive.js'
 import {config} from '../src/config.js'
 import {Group,Scene} from '../vendor/three.module.min.js'
+import {starts,centre,tangent} from '../src/world/route.js'
 const s=spawn(),m=driverMotion()
 s.speed=10
 let raw=0,filtered=0,last=0,old=0,oldRaw=0,lastRaw=0
@@ -29,8 +30,9 @@ const scene=new Scene(),cab=new Group()
 scene.add(cab)
 const canvas={clientWidth:1280,clientHeight:720,setPointerCapture(){}}
 let main
-const renderer={shadowMap:{autoUpdate:true},setRenderTarget(){},render(scene,cam){cam.updateMatrixWorld();main=cam}}
+const renderer={shadowMap:{autoUpdate:true},setRenderTarget(){},render(scene,cam){main=cam}}
 const cam=views(renderer,scene,cab,canvas)
+cam.preview(false)
 assert.equal(cam.toggle(),'FPP · Cockpit')
 const atRest=spawn()
 const draw=()=>{
@@ -40,7 +42,13 @@ const draw=()=>{
   assert.equal(scene.matrixWorldAutoUpdate,true)
   if(cam.inside){
     assert.ok(pane.every(v=>Number.isFinite(v.x)&&Number.isFinite(v.y)))
-    if(Math.abs(h.pan)<.001)assert.ok(pane[0].x>.3&&pane[2].x>.34&&pane[2].y<.52)
+    // The right pillar is nearest the RHD eye. Check that the centre
+    // sightline stays between both pillars and the dash stays low.
+    if(Math.abs(h.pan)<.001){
+      assert.ok(main.position.z<0)
+      assert.ok(pane[0].x<.5&&pane[1].x>.5&&pane[1].x<.7)
+      assert.ok(pane[2].x<.5&&pane[3].x>.5&&pane[3].x<.66&&pane[3].y<.52)
+    }
   }
   assert.ok(main.matrix.elements.every(Number.isFinite))
   return h.pan
@@ -58,3 +66,15 @@ for(const label of ['Drone','Right','Left','Chase']){
   draw()
 }
 console.log('Cockpit response, drag, release and all views passed')
+for(const id of config.india.ghats){
+  for(const index of [0,3,4]){
+    cam.toggle(index)
+    for(let t=6040;t<8370;t+=10){
+      const u=starts[id]+t,yaw=tangent(centre,u)
+      cam.draw(-u,centre(u),yaw,yaw,cam.motion.frame(1,atRest))
+      assert.ok(Math.abs(main.matrixWorld.elements[13]-main.position.y)<1e-6)
+      const lateral=main.position.z-centre(-main.position.x)
+      assert.ok(lateral>=-2.501&&lateral<=17.501)
+    }
+  }
+}

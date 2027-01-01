@@ -13,6 +13,7 @@ export function controls(action){
     else action(k)
   }
   window.addEventListener('keydown',e=>{
+    if(e.target.closest?.('#catalog')||e.code==='Space'&&e.target.matches?.('summary,button')&&document.body.classList.contains('menuOpen'))return
     if(e.target.matches?.('input,select')&&document.body.classList.contains('menuOpen')&&e.code!=='Escape')return
     if(e.ctrlKey||e.altKey||e.metaKey||!bindings[e.code])return
     e.preventDefault()

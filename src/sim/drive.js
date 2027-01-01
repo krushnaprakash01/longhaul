@@ -1,5 +1,10 @@
-import {ghat,grade,onDirt,corridor,local,rural,centre,gravel,roadHeight} from '../world/route.js'
+import {ghat,grade,onDirt,corridor,local,rural,centre,gravel,roadHeight as stockHeight} from '../world/route.js'
 import {config} from '../config.js'
+import {spurHeight,mountainAt,onSpur,pavement,rutHeight,linkAt,spur,widening} from '../world/network.js'
+function roadHeight(u,z){
+  if(!onSpur(u,z))return stockHeight(u,z)
+  return spurHeight(u)-.011+rutHeight(u,z,pavement(u))
+}
 const c=config.truck,d=config.dynamics
 const approach=(a,b,d)=>a+Math.max(-d,Math.min(d,b-a))
 export function spawn(loaded=true){
@@ -65,20 +70,23 @@ export function step(s,input,dt=config.step){
   }
   s.rpm=Math.max(c.idle,shaft*ratio())
   const drive=input.gas&&!input.brake&&!s.shift&&(!s.manual||s.rpm<c.manualLimit)
-  const torque=c.torque*Math.min(1,1550/s.rpm)
+  const torque=c.torque*Math.min(1,1550/s.rpm)*(s.gear>1?Math.min(1,.72+.28*s.rpm/1100):1)
   const clutch=s.manual?Math.max(.22,Math.min(1,shaft*ratio()/c.idle+1/s.gear)):1
   const thrust=drive?Math.min(65000,clutch*torque*ratio()*c.efficiency/c.radius):0
   const dirt=onDirt(-s.x,s.z)
-  const off=rural?Math.abs(s.z-centre(-s.x)-1.8)>3.6:
+  const link=linkAt(-s.x),side=link&&onSpur(-s.x,s.z),surface=side?pavement(-s.x):'paved'
+  const mud=surface==='mud',rough=surface==='rough'
+  const off=link?!side&&Math.abs(s.z-centre(-s.x)-7.5)>11.6+widening(-s.x)&&Math.abs(s.z-spur(-s.x))>4.4:rural?Math.abs(s.z-centre(-s.x)-1.8)>3.6:
     !dirt&&corridor(-s.x)&&local(-s.x)>560&&Math.abs(s.z-centre(-s.x)-7.5)>11.6
-  const loose=off||dirt||gravel(-s.x)
+  const loose=mud||off||dirt||gravel(-s.x)
+  const pass=side&&mountainAt(-s.x)
   const hill=ghat(-s.x)
-  const roadSlope=hill?grade(-s.x)*Math.cos(s.yaw):grade(-s.x)
+  const roadSlope=pass?(spurHeight(-s.x+.5)-spurHeight(-s.x-.5))*Math.cos(s.yaw):hill?grade(-s.x)*Math.cos(s.yaw):grade(-s.x)
   const trailerShare=s.parked?0:Math.max(0,1-c.tare/s.mass)
   const slope=(reverse?-1:1)*(hill&&trailerShare?
     roadSlope*(1-trailerShare)+grade(-s.x-c.drawbar*Math.cos(s.tail))*Math.cos(s.tail)*trailerShare:roadSlope)
-  const drag=((off?.067:loose?.029:c.rolling)+(v||drive?slope:0))*9.81*s.mass+c.drag*v*v
-  const wetGrip=1-(input.rain||0)*d.wetLoss
+  const drag=((off?.067:mud?.038+.008*(input.rain||0):rough?.019:loose?.029:c.rolling)+(v||drive?slope:0))*9.81*s.mass+c.drag*v*v
+  const wetGrip=(1-(input.rain||0)*d.wetLoss)*(rough?.85:mud?1-.105*(input.rain||0):1)
   // Pneumatic chambers consume reservoir air on application. Exhaust it on release.
   const air=s.air??c.airCapacity,old=s.chamber||0
   s.chamber=approach(old,input.brake?1:0,dt/(input.brake?c.airFill:c.airVent))
@@ -142,9 +150,9 @@ export function step(s,input,dt=config.step){
   const accel=(next-v)*(reverse?-1:1)/dt
   s.accel=accel
   // Damp relative to the moving road instead of sinking into long climbs.
-  const climb=hill?roadSlope*meanSpeed:0
-  const trailerClimb=hill?grade(back)*Math.cos(s.tail)*meanSpeed*Math.cos(s.yaw-s.tail):0
-  const pitch=(rear-front)/c.wheelbase-d.pitchCompliance*accel-(hill?0:.36*roadSlope)
+  const climb=hill||pass?roadSlope*meanSpeed:0
+  const trailerClimb=pass?(spurHeight(back+.5)-spurHeight(back-.5))*meanSpeed*Math.cos(s.tail):hill?grade(back)*Math.cos(s.tail)*meanSpeed*Math.cos(s.yaw-s.tail):0
+  const pitch=(rear-front)/c.wheelbase-d.pitchCompliance*accel-(hill||pass?0:.36*roadSlope)
   const bank=(frontR-frontL+rearR-rearL)*.25
   spring(s,'heave','lift',rear,w,dt,climb)
   spring(s,'pitch','nod',pitch,w*1.08,dt)

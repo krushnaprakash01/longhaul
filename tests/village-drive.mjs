@@ -17,11 +17,18 @@ function el(key){
 }
 globalThis.document={body:el('body'),getElementById:el,querySelector:el,querySelectorAll:()=>[],createElement:()=>el(Symbol())}
 globalThis.location={hash:''}
+globalThis.screen={width:1280,height:720}
+globalThis.devicePixelRatio=1
 globalThis.matchMedia=()=>({matches:false})
 globalThis.Option=class {}
 globalThis.window={addEventListener(){}}
 globalThis.FakeRenderer=class {
   extensions={has:()=>false}
+  coordinateSystem=2000
+  xr={enabled:false}
+  getRenderTarget(){return null}
+  getActiveCubeFace(){return 0}
+  getActiveMipmapLevel(){return 0}
   shadowMap={}
   setRenderTarget(){}
   setAnimationLoop(){}
@@ -38,7 +45,7 @@ const game=await import('data:text/javascript;base64,'+Buffer.from(source).toStr
 const mob=game.scene.getObjectByName('Pedestrians')
 el('origin').value=String(starts.length-2);el('origin').onchange()
 game.action('drive')
-assert.equal(game.s.x,-starts.at(-2))
+assert.equal(game.s.x,-starts.at(-2)-340)
 Object.assign(game.s,villageStart())
 game.frame(100)
 assert.ok(onDirt(-game.s.x,game.s.z))
@@ -54,7 +61,7 @@ game.frame(8000);game.frame(9000)
 assert.equal(game.walkTime,clock)
 assert.deepEqual(poses(),paused)
 game.action('restart')
-assert.equal(game.s.x,-starts.at(-2))
+assert.equal(game.s.x,-starts.at(-2)-340)
 Object.assign(game.s,villageStart())
 game.action('job')
 assert.equal(game.job.phase,'pickup')
@@ -68,7 +75,7 @@ game.frame(9300);game.frame(9400)
 assert.ok(game.finished&&el('resume').hidden)
 game.action('returnHome')
 assert.equal(game.finished,false)
-assert.equal(game.s.x,-starts.at(-2))
+assert.equal(game.s.x,-starts.at(-2)-340)
 assert.ok(el('job').hidden!==true)
 el('tour').selectedIndex=1;el('tour').onchange()
 game.action('drive')
@@ -95,7 +102,7 @@ const restart=async id=>{
 const drive=await restart(1)
 el('origin').value='1';el('origin').onchange()
 el('rig').selectedIndex=1;el('rig').onchange()
-drive.action('delivery')
+drive.action('delivery');assert.ok(drive.s.off);drive.action('engine')
 drive.action('view');drive.action('time');drive.action('weather');drive.action('wiper');drive.action('topUp')
 drive.frame(100);drive.frame(162)
 Object.assign(drive.s,{x:-starts[1]-340,z:-35})
@@ -198,3 +205,16 @@ shifted.frame(7000);shifted.frame(7020)
 shifted.action('pause')
 assert.equal(el('summary').textContent,snapshot)
 console.log('Completed FPS windows survive pause and resume')
+
+const original={x:shifted.s.x,speed:shifted.s.speed,index:shifted.camera.index,angle:shifted.camera.angle}
+el('photoOpen').onclick()
+el('photoCamera').onclick()
+assert.notEqual(shifted.camera.index,original.index)
+el('photoClean').onclick()
+shifted.frame(8100)
+shifted.action('pause')
+assert.equal(el('photoBar').hidden,false)
+assert.equal(el('postcard').hidden,false)
+el('photoBack').onclick()
+assert.equal(el('postcard').hidden,true)
+assert.deepEqual({x:shifted.s.x,speed:shifted.s.speed,index:shifted.camera.index,angle:shifted.camera.angle},original)

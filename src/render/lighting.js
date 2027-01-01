@@ -4,7 +4,38 @@ import {config} from '../config.js'
 import {panorama} from './sky.js'
 import {wetRoad} from './wet.js'
 
-function shade(material,quality,night,water){
+// Seamless water coverage. Each octave wraps at both edges. Filtering at
+// distance keeps the wet shoulder and the asphalt stable under motion.
+export function waterPattern(){
+  const n=256, pixels=new Uint8Array(n*n),field=new Float32Array(n*n)
+  let seed=78
+  const fade=t=>t*t*(3-2*t)
+  for(const [w,h,gain] of [[9,5,.48],[23,12,.30],[51,27,.15],[108,65,.07]]){
+    const lattice=new Float32Array(w*h)
+    for(let i=0;i<lattice.length;i++){
+      seed=(Math.imul(seed,1664525)+1013904223)>>>0
+      lattice[i]=seed/4294967296
+    }
+    for(let y=0;y<n;y++){
+      const v=y*h/n,j=Math.floor(v),f=fade(v-j),a=j*w,b=(j+1)%h*w
+      for(let x=0;x<n;x++){
+        const u=x*w/n,i=Math.floor(u),k=(i+1)%w,t=fade(u-i)
+        const lo=lattice[a+i]*(1-t)+lattice[a+k]*t
+        const hi=lattice[b+i]*(1-t)+lattice[b+k]*t
+        field[y*n+x]+=gain*(lo+(hi-lo)*f)
+      }
+    }
+  }
+  for(let i=0;i<pixels.length;i++)pixels[i]=Math.round(255*field[i])
+  const tex=new T.DataTexture(pixels,n,n,T.RedFormat)
+  tex.wrapS=tex.wrapT=T.RepeatWrapping
+  tex.magFilter=T.LinearFilter
+  tex.minFilter=T.LinearMipmapLinearFilter
+  tex.generateMipmaps=true;tex.needsUpdate=true
+  return tex
+}
+
+function shade(material,quality,night,water,patches){
   const glove=material.name==='Driving leather'
   const road=material.name==='Pavement'
   const lamps=material.name==='Lanterns'
@@ -31,35 +62,44 @@ function shade(material,quality,night,water){
       outgoingLight+=diffuseColor.rgb*(.12+.76*dusk)*facing*vec3(.84,.95,1.1);
       #include <opaque_fragment>`)
     if(road){
-      shader.vertexShader='attribute float covered; varying float enclosed; attribute float lateralOffset; varying float lateralRoad;\n'+shader.vertexShader.replace('#include <project_vertex>','enclosed=covered; lateralRoad=lateralOffset;\n#include <project_vertex>')
-      shader.fragmentShader='varying float enclosed; varying float lateralRoad;\n'+shader.fragmentShader
+      shader.uniforms.waterPattern={value:patches}
+      shader.vertexShader='attribute float covered; varying float enclosed; attribute float lateralOffset; varying float lateralRoad; varying float roadX;\n'+shader.vertexShader.replace('#include <project_vertex>','enclosed=covered; lateralRoad=lateralOffset; roadX=position.x+mod(modelMatrix[3].x,400.);\n#include <project_vertex>')
+      shader.fragmentShader='uniform sampler2D waterPattern; varying float roadX; varying float enclosed; varying float lateralRoad;\n'+shader.fragmentShader
     }
     if(road)shader.fragmentShader=shader.fragmentShader.replace('#include <opaque_fragment>',`
       float across=lateralRoad;
-      float along=mod(site.x+20.,40.)-20.;
-      float lateral=abs(across-7.5)-3.8;
-      float lamp=exp(-.015*along*along-.024*lateral*lateral);
-
-      outgoingLight*=.96+.04*smoothstep(0.,.44,abs(abs(mod(across+1.9,3.8)-1.9)-.94));
-      if(enclosed<.5){
-        float wash=sin(site.x*.23+across*.6)*sin(site.x*.061-across*2.4);
-        float rut=1.-smoothstep(.12,.46,abs(abs(mod(across+1.9,3.8)-1.9)-.98));
+      float lane=abs(mod(across+1.9,3.8)-1.9);
+      outgoingLight*=.96+.04*smoothstep(0.,.44,abs(lane-.94));
+      if(enclosed<-.5){
+        float field=texture2D(waterPattern,vec2(roadX*.015,across*.022)).r;
+        float rows=texture2D(waterPattern,vec2(roadX*.035,across*.36)).r;
+        float furrow=sin((across+roadX*.07+field*.83)*7.854);
+        outgoingLight*=.58+.52*field+.24*rows+.14*furrow*(1.-smoothstep(.1,2.,fwidth(across)));
+      }else if(enclosed<.5){
+        float wash=(texture2D(waterPattern,vec2(roadX*.02,across*.08)).r-.5)*2.6;
+        float rut=1.-smoothstep(.12,.46,abs(lane-.98));
         float wet=wetLevel*smoothstep(-.75,.85,wash+.31*rut);
         outgoingLight*=1.+.055*wash-.055*rut-.24*wet;
-        outgoingLight+=vec3(.078,.096,.12)*wet*pow(1.-abs(normalize(vViewPosition).y),2.);
+        float grazing=1.-abs(normalize(vViewPosition).y);
+        outgoingLight+=vec3(.078,.096,.12)*wet*grazing*grazing;
       }
       if(enclosed>.5){
-        float gap=mod(site.x+8.,16.)-8.;
+        float gap=mod(roadX+8.,16.)-8.;
         float pool=exp(-.042*gap*gap-.049*pow(abs(abs(across-7.5)-5.7),2.));
         outgoingLight=outgoingLight*.48+diffuseColor.rgb*(.17+1.35*pool*vec3(1.,.82,.55));
       }
-      outgoingLight+=dusk*lamp*diffuseColor.rgb*vec3(1.2,.81,.44);
+      if(dusk>0.&&enclosed>=0.){
+        float along=mod(roadX+20.,40.)-20.;
+        float lateral=abs(across-7.5)-3.8;
+        float lamp=exp(-.015*along*along-.024*lateral*lateral);
+        outgoingLight+=dusk*lamp*diffuseColor.rgb*vec3(1.27,1.15,.94);
+      }
       #include <opaque_fragment>`)
     if(shop)shader.fragmentShader=shader.fragmentShader.replace('#include <opaque_fragment>',`
       outgoingLight+=dusk*diffuseColor.rgb*vec3(.93,.78,.56);
       #include <opaque_fragment>`)
     if(lamps)shader.fragmentShader=shader.fragmentShader.replace('#include <opaque_fragment>',`
-      outgoingLight+=diffuseColor.rgb*(.48+dusk*vec3(5.,3.7,1.45));
+      outgoingLight+=diffuseColor.rgb*(.48+dusk*vec3(5.,4.6,3.8));
       #include <opaque_fragment>`)
     if(samples)shader.fragmentShader=shader.fragmentShader.replace('#include <fog_fragment>',`
       #include <fog_fragment>
@@ -94,10 +134,25 @@ function shade(material,quality,night,water){
 }
 
 export function lighting(renderer,scene,cab,q){
+  // Draw the same panorama after opaque surfaces, so depth rejection skips
+  // the sky under the road, dashboard and buildings. Keep the HDR IBL intact.
+  const cube=new T.WebGLCubeRenderTarget(q.hdr/2)
+  const skyShader=T.ShaderLib.backgroundCube
+  const uniforms=T.UniformsUtils.clone(skyShader.uniforms)
+  uniforms.envMap.value=cube.texture
+  uniforms.flipEnvMap.value=1
+  const sky=new T.Mesh(new T.BoxGeometry(1,1,1),new T.ShaderMaterial({
+    uniforms,defines:{ENVMAP_TYPE_CUBE:1},side:T.BackSide,depthWrite:false,
+    vertexShader:skyShader.vertexShader,fragmentShader:skyShader.fragmentShader
+  }))
+  sky.onBeforeRender=(_,world,cam)=>sky.matrixWorld.copyPosition(cam.matrixWorld)
+  sky.frustumCulled=false
+  sky.renderOrder=1000
+  scene.add(sky)
   const sun=scene.children.find(o=>o.isDirectionalLight)
   const hemi=scene.children.find(o=>o.isHemisphereLight)
   const night={value:0},water={value:0}
-  const processed=new Set()
+  const processed=new Set(),patches=waterPattern()
   renderer.toneMapping=T.ACESFilmicToneMapping
   // Inline contrast and saturation grade, avoiding a full-screen post pass.
   if(!T.ShaderChunk.tonemapping_fragment.includes("1.065"))T.ShaderChunk.tonemapping_fragment+='\n#ifdef TONE_MAPPING\n gl_FragColor.rgb=clamp(mix(vec3(dot(gl_FragColor.rgb,vec3(.2126,.7152,.0722))),gl_FragColor.rgb,1.065)*1.025-.004,0.,1.);\n#endif\n'
@@ -124,8 +179,8 @@ export function lighting(renderer,scene,cab,q){
       o.receiveShadow=!!q.shadow&&m.name!=='Horizon'
       // Opaque objects near the driver populate depth before the landscape.
       if(m.name==='Pavement')o.renderOrder=1
-      if(m.name==='Horizon')o.renderOrder=3
-      if(!processed.has(m)){shade(m,q,night,water);processed.add(m)}
+      if(m.name==='Horizon'||m.name==='Escarpment')o.renderOrder=3
+      if(!processed.has(m)){shade(m,q,night,water,patches);processed.add(m)}
     }
   })}
   prepare(scene)
@@ -139,7 +194,8 @@ export function lighting(renderer,scene,cab,q){
   function time(name){
     const p=config.times[name]
     const old=scene.environment
-    scene.environment=scene.background=panorama(q.hdr,p)
+    scene.environment=panorama(q.hdr,p)
+    cube.fromEquirectangularTexture(renderer,scene.environment)
     old?.dispose()
     scene.environmentIntensity=p.ibl
     active=name
@@ -160,7 +216,7 @@ export function lighting(renderer,scene,cab,q){
     const shade=inTunnel(-x)?Math.min(1,(t-span[0])/15,(span[1]-t)/15):0
     const p=config.times[active]
     sun.intensity=p.power*(1-.92*shade)*(1-rain*.3)
-    scene.backgroundIntensity=1-.23*rain
+    uniforms.backgroundIntensity.value=1-.23*rain
     scene.fog.near=config.world.hazeStart-rain*53
     scene.fog.far=config.world.visibility-rain*65
     hemi.intensity=p.ambient*(1-.47*shade)+shade*(.34+.28*Math.cos(x*Math.PI/8))
@@ -169,6 +225,8 @@ export function lighting(renderer,scene,cab,q){
     water.value=rain*.5;wet?.(x,z)
   }
   function dispose(){
+    scene.remove(sky)
+    sky.geometry.dispose();sky.material.dispose();cube.dispose();patches.dispose()
     wet?.dispose()
     cab.remove(beam,beam.target)
     sun.shadow.map?.dispose()

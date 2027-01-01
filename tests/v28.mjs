@@ -7,7 +7,7 @@ import {crossing,railwayStop,patrol,stopHere,movingDetails} from '../src/world/i
 const base=starts[7],at=base+5360,run={wallet:1000},job={order:{seconds:2100}}
 const park=t=>({x:-base-t,z:centre(base+t)-7,fatigue:70,speed:0})
 const s=park(4880)
-assert.match(stopHere(s,run,job),/Dhaba/)
+assert.match(stopHere(s,run,job),/Dhaba.*Kanda bhaji \+ chai/)
 assert.equal(s.fatigue,50)
 assert.match(stopHere(park(4908),run,job),/Hotel/)
 assert.equal(job.order.seconds,120)

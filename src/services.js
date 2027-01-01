@@ -1,3 +1,4 @@
+import {onSpur,pavement} from './world/network.js'
 import {config} from './config.js'
 import {rural,branch,centre,sector,local,start,starts,grade,onDirt,gravel,inTunnel} from './world/route.js'
 const r=config.services
@@ -54,9 +55,13 @@ export function topUp(d){
 export function updateTrip(d,s,prev,keys){
   const u=-s.x,ds=Math.max(0,s.distance-prev.distance)
   if(d.fuel>0&&!s.off){
+    if(ds&&s.speed>7&&onSpur(u,s.z)&&pavement(u)!=='paved'){
+      const excess=Math.max(0,s.speed-7)
+      s.health=Math.max(0,(s.health??100)-ds*excess*.00024)
+    }
     const load=Math.max(0,(s.mass-config.truck.tare)/config.truck.payload)
     const lkm=.205+.102*load+.055*Number(!!keys.gas&&!keys.brake)+.00012*s.speed**2+
-      .12*(onDirt(u,s.z)||gravel(u))+.012*d.rain+Math.max(-.09,grade(u)*3.5)
+      .12*(onDirt(u,s.z)||gravel(u)||onSpur(u,s.z)&&pavement(u)==='mud')+.012*d.rain+Math.max(-.09,grade(u)*3.5)
     d.fuel=Math.max(0,d.fuel-ds*lkm/1000-r.idle*config.step/3600)
     if(!d.fuel)return 'Out of diesel · Stop for assistance'
   }

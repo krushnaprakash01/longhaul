@@ -1,4 +1,5 @@
-import {rise,inTunnel,centre,onDirt,rural,local,sector} from '../world/route.js'
+import {surfaceLevel} from '../world/network.js'
+import {rise,inTunnel,centre,onDirt,rural,local,sector,ghat} from '../world/route.js'
 import * as T from '../../vendor/three.module.min.js'
 import {config} from '../config.js'
 
@@ -31,7 +32,7 @@ export function driverMotion(){
     advance(s,manual=0,dt=config.step){
       const rate=s.yawRate??s.speed*Math.tan(s.steer)/config.truck.wheelbase
       // Seat velocity relative to sustained climbs. Filter brief chassis kicks.
-      const vertical=(s.lift||0)-3.59*(s.nod||0)-.57*(s.sway||0)
+      const vertical=(s.lift||0)-3.59*(s.nod||0)+.57*(s.sway||0)
       base.advance(vertical,dt)
       seat.advance(clip((base.at(1)-vertical)*.069,config.dynamics.seatTravel),dt)
       nod.advance(clip(-(s.accel||0)*.0026,.017),dt)
@@ -59,31 +60,42 @@ export function driverMotion(){
   }
 }
 
-export function views(renderer,scene,cab,canvas){
+export function views(renderer,scene,cab,canvas,writeWheels){
   const c=config.view
   const camera=new T.PerspectiveCamera(48,1,.04,config.world.visibility+40)
   camera.layers.enable(1)
   const mirror=new T.PerspectiveCamera(48,.42,.1,140)
+  mirror.layers.enable(3)
   // Cab displays are visible only to the driver's camera, never to the
   // rear cameras, road reflection or the directional shadow pass.
   camera.layers.enable(2)
   scene.add(camera)
+  // The two opaque overlays are always on top. Put their exact screen
+  // footprint at the near plane before PBR shading, not after the sky.
+  function overlay(options){
+    const material=new T.MeshBasicMaterial({...options,fog:false})
+    material.onBeforeCompile=shader=>{
+      shader.vertexShader=shader.vertexShader.replace('#include <project_vertex>',
+        '#include <project_vertex>\n gl_Position.z=-gl_Position.w;')
+    }
+    return material
+  }
   const displays=[1,-1].map(side=>{
     const target=new T.WebGLRenderTarget(c.mirrorWidth,c.mirrorHeight)
     target.texture.repeat.x=-1;target.texture.offset.x=1
-    const screen=new T.Mesh(new T.PlaneGeometry(1,1),new T.MeshBasicMaterial({
-      map:target.texture,depthTest:false,depthWrite:false,fog:false,toneMapped:true,transparent:true
+    const screen=new T.Mesh(new T.PlaneGeometry(1,1),overlay({
+      map:target.texture,toneMapped:true
     }))
     screen.name=side===1?'Left live mirror':'Right live mirror'
-    screen.layers.set(2);screen.renderOrder=999;screen.visible=false
-    const frame=new T.Mesh(new T.PlaneGeometry(1.09,1.042),new T.MeshBasicMaterial({
-      color:0x111923,depthTest:false,depthWrite:false,fog:false,transparent:true
+    screen.layers.set(2);screen.renderOrder=-19;screen.visible=false
+    const frame=new T.Mesh(new T.PlaneGeometry(1.09,1.042),overlay({
+      color:0x111923
     }))
-    frame.layers.set(2);frame.renderOrder=998;screen.add(frame)
+    frame.layers.set(2);frame.renderOrder=-20;screen.add(frame)
     camera.add(screen)
     return {screen,target,side}
   })
-  let turn=0,prime=true
+  let turn=0,prime=true,mirrorUpdated=false
   const motion=driverMotion()
   let glance=0,heldPointer=null,vertical=0,dragY=0
   const names=['Chase','FPP · Cockpit','Drone','Right','Left']
@@ -114,14 +126,16 @@ export function views(renderer,scene,cab,canvas){
       screen.scale.set(w,h,1)
       screen.position.set(-side*(span*camera.aspect*.483-w/2),-span*.012,-.12)
     }
-    if(previewing&&camera.aspect>1.15)camera.setViewOffset(canvas.clientWidth,canvas.clientHeight,-.166*canvas.clientWidth,0,canvas.clientWidth,canvas.clientHeight)
+    if(previewing&&document.body.classList.contains?.('studio'))camera.setViewOffset(canvas.clientWidth,canvas.clientHeight,0,.036*canvas.clientHeight,canvas.clientWidth,canvas.clientHeight)
+    else if(previewing&&camera.aspect>1.15)camera.setViewOffset(canvas.clientWidth,canvas.clientHeight,-.166*canvas.clientWidth,0,canvas.clientWidth,canvas.clientHeight)
     camera.updateProjectionMatrix()
   }
   function baseAngle(){
     return index===3?c.sideAngle:index===4?-c.sideAngle:c.angle
   }
-  function toggle(value=(index+1)%names.length){
+  function toggle(value=(index+1)%names.length,angle){
     index=value;inside=index===1;offset=baseAngle();release();next=0;prime=true
+    if(Number.isFinite(angle))offset=angle
     update()
     return names[index]
   }
@@ -138,24 +152,37 @@ export function views(renderer,scene,cab,canvas){
       p.set(.5+.5*p.x,.5-.5*p.y,0)
     }
   }
-  function draw(x,z,yaw,tail,head){
-    // One world transform update for all camera passes of the same frame.
-    scene.updateMatrixWorld()
+  function draw(x,z,yaw,tail,head,submitTraffic){
+    // Submit visible traffic after posing the eye, before the shared scene update.
     const auto=scene.matrixWorldAutoUpdate
     scene.matrixWorldAutoUpdate=false
-    try{return drawViews(x,z,yaw,tail,head)}finally{scene.matrixWorldAutoUpdate=auto}
+    try{return drawViews(x,z,yaw,tail,head,submitTraffic)}finally{scene.matrixWorldAutoUpdate=auto}
   }
-  function drawViews(x,z,yaw,tail,head){
+  function aimMirror(side,x,z,cos,sin){
+    const deck=rise(-x)+surfaceLevel(-x,z)
+    mirror.position.set(x-4.62*cos+side*1.56*sin,2.89+deck,z+4.62*sin+side*1.56*cos)
+    mirror.lookAt(mirror.position.x+cos+side*.105*sin,2.72+deck,mirror.position.z-sin+side*.105*cos)
+    mirror.updateMatrixWorld()
+  }
+  function drawViews(x,z,yaw,tail,head,submitTraffic){
+    mirrorUpdated=false
     for(const {screen} of displays)screen.visible=inside&&c.mirrorHz>0
     if(inside){
       const cos=Math.cos(yaw),sin=Math.sin(yaw)
-      camera.position.set(-3.59+head.x,2.94+head.y,.57+head.z).applyMatrix4(cab.matrix)
+      camera.position.set(-3.59+head.x,2.94+head.y,-.57+head.z).applyMatrix4(cab.matrix)
       const heading=yaw+head.pan
       camera.lookAt(camera.position.x-Math.cos(heading),camera.position.y-Math.tan(Math.atan(c.pitch)+head.pitch+vertical),camera.position.z+Math.sin(heading))
       camera.rotateZ(head.roll)
       const now=performance.now()
       camera.updateMatrixWorld()
-      if(c.mirrorHz>0&&now>=next){
+      const rearPass=c.mirrorHz>0&&now>=next
+      // The first frame primes both mirrors. Thereafter cull against the
+      // union of the main view and the one mirror updated this frame.
+      if(rearPass&&!prime)aimMirror(displays[turn].side,x,z,cos,sin)
+      submitTraffic?.(rearPass&&prime?null:camera,rearPass&&!prime?mirror:null)
+      scene.updateMatrixWorld()
+      if(rearPass){
+        mirrorUpdated=true
         const period=500/c.mirrorHz
         next=(now-next>period?now:next)+period
         const shadows=renderer.shadowMap,refresh=shadows.autoUpdate
@@ -165,8 +192,8 @@ export function views(renderer,scene,cab,canvas){
           for(let j=0;j<(prime?2:1);j++){
             const {target,side}=displays[turn]
             turn=1-turn
-            mirror.position.set(x-4.62*cos+side*1.56*sin,2.89+rise(-x),z+4.62*sin+side*1.56*cos)
-            mirror.lookAt(mirror.position.x+cos+side*.105*sin,2.72+rise(-x),mirror.position.z-sin+side*.105*cos)
+            if(prime)aimMirror(side,x,z,cos,sin)
+            writeWheels?.(mirror)
             renderer.setRenderTarget(target)
             renderer.render(scene,mirror)
           }
@@ -192,12 +219,12 @@ export function views(renderer,scene,cab,canvas){
       camera.lookAt(tx,0,tz)
     }else{
       const dirt=onDirt(-x,z)
-      const angle=tail+(previewing?(rural||dirt?2.82:2.46):offset),zoom=Math.max(1,1.22/camera.aspect)
+      const angle=tail+(previewing?(rural||dirt?2.82:local(-x)===340?-2.5:2.46):offset),zoom=Math.max(1,1.22/camera.aspect)
       const cx=x+3.1*Math.cos(tail),cz=z-3.1*Math.sin(tail)
       const side=index>=3&&!previewing
       const r=(side?c.sideDistance:c.distance)*zoom
       camera.position.set(cx+r*Math.cos(angle),1.7+(previewing?3.05:side?5.4:c.height)*zoom,cz-r*Math.sin(angle))
-      if(previewing&&(rural||sector(-x)===0))camera.position.z=Math.max(-6,camera.position.z)
+      if(previewing&&(rural||sector(-x)===0&&local(-x)!==340))camera.position.z=Math.max(-6,camera.position.z)
       if(dirt&&previewing)camera.position.z=Math.max(z-5,camera.position.z)
       if((dirt||!rural&&sector(-x)===0&&local(-x)<1060)&&index!==2&&!previewing){
         const dz=camera.position.z-z
@@ -207,13 +234,27 @@ export function views(renderer,scene,cab,canvas){
           camera.position.y+=Math.min(4,(Math.abs(dz)-7)*.42)
         }
       }
+      // Follow the road at the eye position. A long chase boom can cross
+      // the cut rock even when the tractor stays centred on a hairpin.
+      if(!previewing&&(ghat(-x)||ghat(-camera.position.x))){
+        const road=centre(-camera.position.x)
+        const safe=T.MathUtils.clamp(camera.position.z,road-2.5,road+17.5)
+        const shift=Math.abs(safe-camera.position.z)
+        camera.position.z=safe
+        camera.position.y+=Math.min(4,shift*.35)
+      }
       camera.lookAt(cx,c.focus,cz)
     }
-    if(!inside){const altitude=rise(-x);camera.position.y+=altitude}
+    if(!inside){
+      camera.position.y+=rise(-x)+surfaceLevel(-x,z)
+      camera.updateMatrixWorld()
+      submitTraffic?.(camera)
+      scene.updateMatrixWorld()
+    }
     renderer.render(scene,camera)
     if(inside){projectGlass();return pane}
   }
-  return {motion,release,advance(s){motion.advance(s,inside?glance:0)},rebind(nextRenderer,nextCanvas){for(const d of displays)d.target.dispose();prime=true;renderer=nextRenderer;canvas=nextCanvas;next=0;release()},preview(value){previewing=value;update()},get index(){return index},get inside(){return inside},toggle,update,draw}
+  return {motion,release,get mirrorUpdated(){return mirrorUpdated},get angle(){return offset},advance(s){motion.advance(s,inside?glance:0)},rebind(nextRenderer,nextCanvas){for(const d of displays)d.target.dispose();prime=true;renderer=nextRenderer;canvas=nextCanvas;next=0;release()},preview(value){previewing=value;update()},get index(){return index},get inside(){return inside},toggle,update,draw}
 }
 
 

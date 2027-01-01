@@ -1,4 +1,10 @@
 *{box-sizing:border-box}
+body.photoOpen :is(#overlay,#status,#shiftPad,.fps){display:none!important}
+#postcard{position:fixed;inset:0;z-index:30;display:flex;align-items:flex-end;justify-content:center;padding:3vmin}
+#photoBar{display:flex;align-items:center;justify-content:center;flex-wrap:wrap;gap:8px;background:#101f2ef2;border-radius:14px;padding:12px}
+#photoBar>div{padding:0 12px 0 4px}
+#photoTitle{color:#ffbd62;font-size:18px}
+#postcard #photoRestore{position:absolute;inset:0;width:100%;height:100%;opacity:0;cursor:none}
 body{margin:0;background:#142132;color:white;font:15px system-ui;user-select:none;touch-action:none;overflow:hidden}
 canvas{width:100vw;height:100dvh;display:block}
 header,footer{position:absolute;left:3%;right:3%;display:flex;align-items:center;justify-content:space-between;gap:5px}
@@ -237,3 +243,115 @@ strong{font-size:31px}
 #airMeter{color:#a2e5dc;font-variant-numeric:tabular-nums}
 #airMeter.over{color:white}
 @media(max-height:490px){.inside #map{max-height:26vh;width:auto}.inside #driveInfo{gap:1px;top:49px}}
+
+/* Optional fullscreen start scene. Four sizes, independent of the simulator HUD. */
+.studio.atHome{--cap:12px;--copy:16px;--title:24px;--logo:40px;--g:32px;--pane:linear-gradient(120deg,#192a35f2,#101c27ed);--edge:1px solid #d5edfa40;--accent:#ffb34b}
+.studio.atHome #overlay{display:block;padding:0;overflow:auto;touch-action:pan-y;background:linear-gradient(180deg,#081523bf,transparent 28%,transparent 53%,#07111be8 99%),radial-gradient(ellipse at 30% 10%,#fbd19916,transparent 48%)}
+.studio.atHome .panel{width:100%;margin:0;color:#fff;font:500 var(--copy)/1.4 system-ui}
+.studio.atHome :is(.eyebrow,.help,#subtitle,#routeList,#home>h1,#home>label){display:none!important}
+.studio.atHome #home{position:relative;height:100dvh;min-height:480px}
+.studio.atHome #overlay button,.studio.atHome #orders,.studio.atHome dialog,.studio.atHome #preferences{background:var(--pane);box-shadow:inset 0 1px #fff1,0 8px 24px #04101b38;border:var(--edge);color:white;border-radius:12px}
+.studio.atHome #overlay button{display:flex;align-items:center;justify-content:center;gap:8px;min-height:48px;margin:0;width:auto;padding:8px 16px;font:650 var(--copy)/1.25 system-ui;touch-action:manipulation;transition:border-color .15s,background .15s,transform .1s}
+.studio.atHome #overlay button:is(:hover,[aria-pressed=true]),.studio.atHome #orders:hover{background:#2c404c;border-color:var(--accent)}
+.studio.atHome #overlay button:active{transform:translateY(2px);background:#101922}
+.studio.atHome #overlay :focus-visible{outline:3px solid var(--accent);outline-offset:3px}
+.studio.atHome #overlay :is(small,.sub,output,button span,.credit,.credit a){font:550 var(--cap)/1.4 system-ui;letter-spacing:.02em;color:#c3d5df;margin:0}
+.studio.atHome #identity{position:absolute;left:var(--g);top:var(--g);display:flex;align-items:center;gap:16px;font:italic 1000 var(--logo)/1 Arial;letter-spacing:-.06em;text-shadow:0 2px 16px #0412208c}
+.monogram{display:flex;gap:4px;transform:skewX(-20deg)}
+.monogram i{width:8px;height:32px;background:var(--accent)}
+.monogram i:first-child{opacity:.45}.monogram i:nth-child(2){opacity:.75}
+.studio.atHome #overlay #preferencesOpen{position:absolute;top:var(--g);right:var(--g);height:48px}
+.studio.atHome #overlay #preferencesOpen span{font-size:var(--title);color:#fff}
+.studio.atHome #overlay #continueDrive{position:absolute;top:var(--g);right:calc(var(--g) + 152px);color:var(--accent)}
+.studio.atHome #fleetPick,.studio.atHome #tripPick,.studio.atHome #launchRow{position:absolute;display:flex;gap:8px}
+.studio.atHome #fleetPick{top:calc(var(--g) + 64px);left:var(--g);align-items:stretch}
+.studio.atHome #overlay :is(#prevRig,#nextRig){font-size:var(--title);padding:8px;width:40px}
+.studio.atHome #overlay :is(#tripPick,#fleetPick) button:has(strong){flex-direction:column;align-items:flex-start;gap:4px;min-width:144px;text-align:left}
+.studio.atHome #overlay :is(#tripPick,#fleetPick) small{color:#ffcb7e;font-weight:700;letter-spacing:.08em;text-transform:uppercase}
+.studio.atHome #tripPick{left:var(--g);bottom:calc(var(--g) + 40px)}
+.studio.atHome #launchRow{right:var(--g);bottom:var(--g);gap:16px}
+.studio.atHome #overlay #launchRow button{flex-direction:column;align-items:flex-start;min-width:144px;gap:4px;padding:16px 24px}
+.studio.atHome #overlay #launchRow #delivery,.studio.atHome #overlay #drive:has(+[hidden]),.studio.atHome #overlay :is(#takeOrder,#back){color:#14212c;background:linear-gradient(130deg,#ffd184,#ffad3c);border-color:#ffd794}
+.studio.atHome #overlay #launchRow #delivery span{color:#473312}
+.studio.atHome #overlay #launchRow #delivery:hover,.studio.atHome #overlay :is(#takeOrder,#back):hover{background:#ffce7c}
+.studio.atHome #commandGuide{position:absolute;bottom:var(--g);left:var(--g);font-size:var(--cap);font-weight:800;word-spacing:4px}
+.studio.atHome #commandGuide span{font-weight:500;margin-right:16px;color:#d1dfe6}
+.studio.atHome.touch #commandGuide{display:none}
+.studio.atHome #orders{position:absolute;bottom:calc(var(--g) + 104px);right:var(--g);z-index:3;margin:0;padding:8px 16px;font-size:var(--copy)}
+.studio.atHome #orders[open]{width:min(352px,90vw);padding:16px;background:#0d1c29}
+.studio.atHome #orders summary{font-size:var(--cap);line-height:24px;color:#fff}
+.studio.atHome #orders[open] small{display:block;padding-bottom:8px}
+.studio.atHome #catalog{padding:24px;width:min(744px,94vw);max-height:88dvh}
+.studio.atHome #catalog::backdrop,.studio.atHome #overlay:has(#preferences:not([hidden])){background:#061320bd}
+.studio.atHome .catalogHead{display:flex;align-items:center;justify-content:space-between;margin-bottom:16px}
+.studio.atHome #overlay h2{font:750 var(--title)/1.2 system-ui;margin:0}
+.studio.atHome #pickGrid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(200px,100%),1fr));gap:8px}
+.studio.atHome #overlay #pickGrid button{align-items:flex-start;text-align:left;flex-direction:column;padding:16px}
+.studio.atHome #overlay #pickGrid button[aria-pressed=true]{color:#ffcd7f}
+.studio.atHome #overlay #preferences{position:absolute;top:50%;left:50%;transform:translate(-50%,-50%);width:min(424px,94vw);max-height:94dvh;overflow:auto;padding:24px}
+.studio.atHome #overlay #preferences :is(label,.keys,select),.studio.atHome #orders select{font-size:var(--copy)}
+.studio.atHome #preferences label{min-height:40px;margin:0}
+.studio.atHome #preferences input[type=checkbox]{appearance:none;background:#4d6070;width:40px;height:24px;padding:4px;border-radius:16px;cursor:pointer}
+.studio.atHome #preferences input[type=checkbox]:before{content:'';display:block;border-radius:50%;width:16px;height:16px;background:white}
+.studio.atHome #preferences input[type=checkbox]:checked{background:#f6ab44}
+.studio.atHome #preferences input[type=checkbox]:checked:before{transform:translateX(16px);background:#122334}
+.studio.atHome #overlay #preferences button{width:100%;margin:8px 0}
+@media(max-width:1000px){
+.studio.atHome{--g:16px}
+.studio.atHome #tripPick{bottom:calc(var(--g) + 128px);right:var(--g)}
+.studio.atHome #overlay #tripPick button:has(strong){flex:1;min-width:0}
+.studio.atHome #orders{left:var(--g);right:auto;bottom:calc(var(--g) + 40px)}
+.studio.atHome #overlay #launchRow button{min-width:120px;padding:16px}
+}
+@media(max-width:700px){
+.studio.atHome #identity{font-size:var(--title);top:24px;gap:8px}
+.studio.atHome .monogram i{height:24px;width:5px}
+.studio.atHome #overlay #continueDrive{right:var(--g);top:136px;font-size:var(--cap);min-height:40px}
+.studio.atHome #fleetPick{top:72px}
+.studio.atHome #overlay #fleetPick button:has(strong){padding:8px;gap:0}
+.studio.atHome #overlay #tripPick button:has(strong){padding:8px;overflow-wrap:anywhere}
+.studio.atHome #tripPick{bottom:152px}
+.studio.atHome #launchRow{left:var(--g);gap:8px}
+.studio.atHome #overlay #launchRow button{padding:8px;flex:1;align-items:center}
+.studio.atHome #orders{bottom:96px}
+.studio.atHome #commandGuide{display:none}
+.studio.atHome #catalog{padding:16px}
+.studio.atHome #pickGrid{grid-template-columns:repeat(2,minmax(0,1fr))}
+.studio.atHome #overlay #pickGrid button{padding:8px;overflow-wrap:anywhere}
+}
+@media(max-height:540px) and (min-width:701px){
+.studio.atHome{--g:8px}
+.studio.atHome #identity{font-size:var(--title)}
+.studio.atHome #home{min-height:358px}
+.studio.atHome #fleetPick{top:48px}
+.studio.atHome #tripPick{bottom:96px}
+.studio.atHome #orders{bottom:16px}
+.studio.atHome #commandGuide{display:none}
+}
+
+
+
+/* Keep the simulation visible behind the pause controls. */
+body.menuOpen:not(.atHome) #overlay{justify-content:center;padding:16px;background:#04101c80}
+body.menuOpen:not(.atHome) #overlay .panel{padding:24px;width:min(432px,96vw);background:#0d1c29f5;border:1px solid #a6c1d03d;border-radius:16px;box-shadow:0 16px 48px #020a1244}
+body.menuOpen:not(.atHome) #actions>.help,body.menuOpen:not(.atHome) .eyebrow{display:none}
+body.menuOpen:not(.atHome) #break h1{display:block;font:750 24px/1.1 system-ui;text-align:center;letter-spacing:0;margin:0 0 8px}
+#break :is(#pauseDetails,#saveState){text-align:center;font-size:12px;line-height:1.45;margin:4px 0}
+body #overlay #break #resume{justify-content:center;padding:16px;font-size:16px;gap:16px;margin:16px 0 8px}
+body #overlay #break #photoOpen,body.menuOpen:not(.atHome) #preferencesOpen{justify-content:center;gap:8px;padding:8px 16px;min-height:40px}
+body #overlay #break details{font-size:16px;margin:8px 0;padding:8px;border-radius:8px;background:#24384a}
+body #overlay #break summary{cursor:pointer}
+body #overlay #actions #returnHome{justify-content:center;margin-bottom:0}
+body #overlay :focus-visible,#photoBar :focus-visible{outline:3px solid #ffb14a;outline-offset:2px}
+#photoBar{padding:8px;font-size:12px;background:#081726d9;border:1px solid #b9cdda47}
+#photoBar button{font:600 12px system-ui;padding:8px;min-height:40px;touch-action:manipulation}
+#photoTitle{font-size:16px}
+#photoCapture{background:#ffc068;color:#102030}
+.studio.atHome #overlay #tripPick button strong{font:650 var(--copy)/1.24 system-ui}
+.studio.atHome #orders[open]{max-height:calc(100dvh - 176px);overflow:auto}
+.studio.atHome #orders label{font:500 var(--copy)/1.25 system-ui}
+.studio.atHome #orders select{max-width:61%}
+.studio.atHome #overlay #tripPick button:has(strong){max-width:240px}
+.studio.atHome #home #orders[open]{z-index:8}
+@media(max-width:1000px){.studio.atHome #tripPick{bottom:112px}.studio.atHome #overlay #tripPick button:has(strong){max-width:220px}.studio.atHome #orders{bottom:48px}}
+@media(max-width:700px){.studio.atHome #tripPick{bottom:152px}.studio.atHome #orders{bottom:96px}}

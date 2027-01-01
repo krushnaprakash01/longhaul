@@ -15,7 +15,7 @@ for(const path of paths){
   const data=Buffer.from(await r.arrayBuffer())
   assert.ok(data.equals(readFileSync(file)),path)
   if(path.endsWith('.js'))modules.set(file.href,data.toString())
-  if(path==='index.html')assert.match(data.toString(),/V30 · 14 depots/)
+  if(path==='index.html')assert.match(data.toString(),/V31 · 14 depots/)
 }
 console.log(paths.length,'localhost responses verified at',origin)
 registerHooks({load(url,ctx,next){

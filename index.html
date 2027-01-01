@@ -60,23 +60,32 @@
 <div><button data-key="horn">Horn</button><button data-key="brake">Brake</button><button data-key="gas">Gas</button></div>
 </footer>
 
+<div id="postcard" hidden>
+  <div id="photoBar">
+    <div><strong id="photoTitle"></strong><small id="photoRoute"></small></div>
+    <button id="photoCamera">C · Camera</button>
+    <button id="photoCapture">Save PNG</button><button id="photoClean">Hide controls</button>
+    <button id="photoBack">Esc · Back</button>
+  </div>
+  <button id="photoRestore" hidden aria-label="Show photo controls"></button>
+</div>
 <div id="overlay" hidden>
 <div class="panel">
 <div class="eyebrow"><i>///</i> FREIGHT SIMULATOR</div>
 <div id="actions">
 <div id="home">
 <h1>LONGHAUL</h1>
-<div id="subtitle" class="sub">V30 · 14 depots · Point to point</div>
+<div id="subtitle" class="sub">V31 · 14 depots · Point to point</div>
 <button id="continueDrive" hidden>Continue saved drive</button>
 <label>Route <select id="tour"><option>Maharashtra</option><option>Bavaria · Village tour</option></select></label>
 <label>Truck <select id="rig"></select></label>
 <label id="cityField">Start city <select id="origin"></select></label>
 <div id="routeList"></div>
-<details id="orders"><summary>Freight board · manual coupling</summary>
+<details id="orders"><summary>Dispatch · Cargo &amp; route</summary>
 <label>Cargo <select id="cargoChoice"><option>Chilled fruit</option><option>Cotton bales</option><option>Machine parts</option></select></label>
-<small id="offer"></small><small>Reverse to the trailer and press K when stopped. Park straight in teal. Late loads pay 75%. Impacts reduce cargo value.</small>
-<button id="takeOrder">Accept order</button></details>
-<label id="spotField">Free drive from<select id="waypoint"><option>City</option><option>Dhaba &amp; hotel</option><option>Police check</option><option>Rail crossing</option><option>Ghat road</option><option>Mud track</option></select></label>
+<label>Route preference<select id="routing"><option>Paved highway</option><option>Shorter if available</option></select></label><small id="offer"></small><small>Reverse to the trailer and press K when stopped. Park straight in teal. Late loads pay 75%. Impacts reduce cargo value.</small>
+<button id="takeOrder">Manual coupling</button></details>
+<label id="spotField">Free drive from<select id="waypoint"><option>Krishna Transport</option><option>Dhaba &amp; hotel</option><option>Police check</option><option>Rail crossing</option><option>Ghat road</option><option>Mud track</option><option>Six-lane expressway</option><option>Freight interchange</option><option>Industrial haul</option><option>Monsoon dirt road</option><option>Narrow mountain pass</option></select></label>
 <button id="drive" class="primary">Free drive <span>18 t</span></button>
 <button id="delivery">Start delivery <span id="pair"></span></button>
 </div>
@@ -84,11 +93,12 @@
 <h1>Paused</h1>
 <div class="sub" id="pauseDetails"></div><small id="saveState"></small>
 <button id="resume" class="primary">Resume <span>P</span></button>
+<button id="photoOpen">Photo mode</button>
 <details id="cabControls"><summary>Driving controls</summary><div class="quick">
 <button data-key="view" id="view">C · Chase</button><button data-key="time" id="time">Day</button>
 <button data-key="lights" id="lights" aria-pressed="false">Lights</button><button data-key="load" id="load">Cargo 18 t</button>
 <button data-key="weather" id="weather">Weather · Clear</button><button data-key="wiper" id="wiper">Wipers · Auto</button>
-<button data-key="fuel" id="fuel">Fill diesel</button><button data-key="topUp" id="topUp">FASTag +₹1,000</button>
+<button data-key="repair" hidden id="repair">Repair</button><button data-key="fuel" id="fuel">Fill diesel</button><button data-key="topUp" id="topUp">FASTag +₹1,000</button>
 <button data-key="couple" id="couple">K · Couple</button><button data-key="engine" id="engine">Engine</button>
 <button id="roadStop" data-key="stopHere" hidden>O · Eat / rest</button><button data-key="manual" id="manual">M · Auto</button><button data-key="engineBrake" id="engineBrake">I · Engine brake off</button>
 <button data-key="signalL">◀ Left</button><button data-key="signalR">Right ▶</button>

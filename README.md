@@ -6,15 +6,17 @@
 
 Take an 18-tonne load through a monsoon, reverse under a trailer at a depot or spend ten minutes learning a ghat descent. Longhaul is a browser driving game set in Maharashtra. You drive on the left, watch the trailer in your mirrors and manage diesel, tolls and braking on the way to the next bay.
 
-**V30** brings progressive steering, optional ghat steering assist, lane warnings and smoother rain rendering. It runs on desktop and touch devices with WebGL 2.
+**V31** starts you at Krishna Transport. Start the engine with **E**, drive through the gate and take a load from Shegaon to Akola. Watch the route signs for expressway ramps and rough village roads. Rain and the weight of your load affect grip and braking.
+
+The Deccan cab has animated hands, working mirrors and a right-hand driving position. Press **P** for the centered pause menu and Photo Mode. The game requires WebGL 2. Frame rate varies by device, weather and traffic.
 
 ## Choose a first drive
 
 | Try this | Start here | What to watch |
 |---|---|---|
 | Mountain driving | Pune → Free drive from → Ghat road → Free drive | Press C for the cockpit. From clear weather, press Y twice for heavy rain. Follow the 40 km/h signs. |
-| Fuel and tolls | Akola → Free drive | Take the first right exit and stop in the green bay. Refuel with F. Rejoin the highway and watch the FASTag deduction. |
-| Freight | Choose a departure depot and start a delivery | Follow the approach to the amber bay. Reverse straight toward the trailer. Stop to couple with K when prompted. Park straight in teal at the destination. |
+| Fuel and tolls | Akola → Free drive | Press E to start. Leave the depot and stop in the green fuel bay. Refuel with F. Rejoin the highway and watch the FASTag deduction. |
+| Freight | Choose a departure depot and start a delivery | Check the destination and payout. Press E, follow the GPS and park straight in the marked unloading bay. Use K when a job prompts you to couple. |
 | A short route | Start at Khamgaon | Watch the road signs and use both mirrors before moving across a lane. |
 
 On a phone, turn the screen sideways and use one thumb for steering and the other for Gas or Brake. Open Pause for weather, fuel and wiper controls. On itch.io, select **Run game** first.
@@ -81,7 +83,7 @@ The bundler writes `Play Longhaul.html`. Open it directly to play offline. Chang
 
 ## One build for both sites
 
-Use the same release number for the source commit, Pages build and itch.io ZIP. For example, to prepare the next release in PowerShell, run the following from the repository root.
+Use the same release number for the source commit, Pages build and itch.io ZIP. For example, to build V31 in PowerShell, run the following from the repository root.
 
 ```powershell
 ./tools/release.ps1 -Version 31

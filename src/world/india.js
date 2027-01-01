@@ -3,6 +3,12 @@ import {config} from '../config.js'
 import {centre,rural,local,sector,start,ghat,grade,onDirt,gravel} from './route.js'
 const {food,police,rail,cycle,fine,marks}=config.india
 const eligible=u=>!rural&&sector(u)!==13
+const kitchens=[
+  ['शिवार ढाबा','झुणका भाकरी','Zunka bhakri'],
+  ['सह्याद्री ढाबा','कांदा भजी','Kanda bhaji'],
+  ['माऊली ढाबा','मिसळ पाव','Misal pav']
+]
+const kitchen=u=>kitchens[sector(u)%kitchens.length]
 const cream=0xfbf0cf,brick=0xa53320,gold=0xf7ad25,ink=0x192c35,steel=0x74787c
 export function roadside(u,{base,group,box,bulbs,trunks,barriers,strip}){
   if(!eligible(u))return false
@@ -11,7 +17,30 @@ export function roadside(u,{base,group,box,bulbs,trunks,barriers,strip}){
     const c=document.createElement('canvas');c.width=768;c.height=224
     const g=c.getContext('2d')
     g.fillStyle=color;g.fillRect(0,0,768,224);g.strokeStyle='#ffdc91';g.lineWidth=6;g.strokeRect(7,7,754,210)
-    g.textAlign='center';g.fillStyle='#fff4d7';g.font='bold 92px Arial';g.fillText(title,384,112,720)
+    // Paint the kitchen's crest into the existing sign, once per tile.
+    const localFood=t===food||t===food-36
+    if(localFood){
+      const mark=sector(u)%kitchens.length
+      g.fillStyle='#ffcf65'
+      for(const x of [79,689]){
+        if(mark===1){
+          // Sun behind the two ridges of the pass.
+          g.beginPath();g.arc(x+24,57,17,0,Math.PI*2);g.fill()
+          g.beginPath();g.moveTo(x-51,111);g.lineTo(x-17,49);g.lineTo(x+6,87);g.lineTo(x+23,75);g.lineTo(x+49,111);g.fill()
+        }else if(mark===0){
+          g.fillRect(x-3,45,6,72)
+          for(const side of [-1,1])for(let j=0;j<3;j++){
+            const y=40+j*19
+            g.beginPath();g.moveTo(x,y+22);g.lineTo(x+side*30,y-2);g.lineTo(x+side*24,y+17);g.fill()
+          }
+        }else{
+          for(const i of [-1,0,1])g.fillRect(x+i*16-3,36,6,21)
+          g.beginPath();g.arc(x,68,41,0,Math.PI);g.fill()
+          g.fillRect(x-44,114,88,6)
+        }
+      }
+    }
+    g.textAlign='center';g.fillStyle='#fff4d7';g.font='bold 92px Arial';g.fillText(title,384,112,localFood?488:720)
     g.font='bold 54px Arial';g.fillStyle='#ffd079';g.fillText(line,384,192,725)
     const map=new T.CanvasTexture(c);map.colorSpace=T.SRGBColorSpace
     const m=new T.Mesh(new T.PlaneGeometry(w,w*224/768),new T.MeshBasicMaterial({map,toneMapped:false}))
@@ -19,18 +48,18 @@ export function roadside(u,{base,group,box,bulbs,trunks,barriers,strip}){
     m.position.set(base-u,y,z+d);group.add(m)
   }
   if(t===food-84||t===police-140||t===rail-124||t===food-36){
-    const [a,b,c]=t===food-84?['ढाबा • HOTEL','TRUCK PARKING ↗',0x135140]:t===police-140?['वाहतूक पोलीस','40 km/h   •   SPEED CHECK',0x174368]:t===rail-124?['रेल्वे फाटक','LEVEL CROSSING  120 m',0x9b301e]:['चहा • मिसळ','DHABA  ↗',0xa7361e]
+    const [a,b,c]=t===food-84?['ढाबा • HOTEL','TRUCK PARKING ↗',0x135140]:t===police-140?['वाहतूक पोलीस','40 km/h   •   SPEED CHECK',0x174368]:t===rail-124?['रेल्वे फाटक','LEVEL CROSSING  120 m',0x9b301e]:[kitchen(u)[1]+' + चहा','₹६०  •  DHABA  ↗',0xa7361e]
     board(a,b,3,-6.7,4.5,c,true);box(steel,u,1.2,z-6.7,.15,2.5,.15)
   }
   if(t>=food-56&&t<food+80){
     strip(centre,u,u+4,-34,-3.99,-.017,0x887865)
     if(t%12===0)strip(centre,u,u+.14,-15,-6,.01,cream)
     if(t===food){
-      const name=['सह्याद्री ढाबा','माऊली ढाबा','शिवार ढाबा'][sector(u)%3]
+      const [name,dish]=kitchen(u)
       box(cream,u,1.9,z-24,19,3.8,8)
       box(brick,u,4,z-22,20,.38,13,0,0,.08)
       box(0x412215,u,1.7,z-19.9,17,2.9,.28)
-      board(name,'चहा   •   पिठलं भाकरी   •   मिसळ',4.86,-16,10,0x962613)
+      board(name,'आज खास   •   '+dish+'  +  चहा   ₹६०',4.86,-16,10,0x962613)
       box(0xb95b2d,u,1.01,z-18.9,13,1.18,1.08)
       for(let i=-8;i<=8;i+=2){
         box(i%4?cream:brick,u+i,3.42,z-15.6,2,.54,.18)
@@ -106,9 +135,11 @@ export function stopHere(s,run,job){
   if(!place||s.speed)return 'Park by the dhaba or hotel first'
   const hotel=place==='Hotel',cost=hotel?450:60
   if(run.wallet<cost)return 'Insufficient balance'
-  run.wallet-=cost;s.fatigue=Math.max(0,(s.fatigue||0)-(hotel?100:20))
-  if(job.order)job.order.seconds=Math.max(0,job.order.seconds-(hotel?1800:180))
-  return place+' · −₹'+cost+(hotel?' · Rested':' · Tea and meal')
+  const before=s.fatigue||0,minutes=hotel?30:3
+  run.wallet-=cost;s.fatigue=Math.max(0,before-(hotel?100:20))
+  if(job.order)job.order.seconds=Math.max(0,job.order.seconds-minutes*60)
+  return place+' · −₹'+cost+(hotel?' · Rested':' · '+kitchen(-s.x)[2]+' + chai')+
+    ' · '+minutes+' min · Fatigue '+Math.floor(before)+'% → '+Math.floor(s.fatigue)+'%'
 }
 export function patrol(s,prev,run){
   const u=-s.x,at=start(u)+police
@@ -141,7 +172,7 @@ export function guidance28(s){
   if(ghat(u))return (s.ghatLine!=null?'Ghat assist · ':'Ghat · ')+(grade(u)>0?'Climb ':'Descent ')+Math.abs(grade(u)*100).toFixed(1)+'% · 40 km/h'
   if(!eligible(u))return ''
   const place=amenity(s)
-  if(place)return place+' · Stop · O '+(place==='Hotel'?'₹450 · 30 min':'₹60 · 3 min')
+  if(place)return place+' · '+(s.speed?'Stop':'Press O')+' · '+(place==='Hotel'?'₹450 · 30 min':kitchen(u)[2]+' · ₹60 · 3 min')
   if(t>food-175&&t<food+65)return 'Dhaba & hotel · Right shoulder ↗'
   if(t>police-140&&t<police+5)return 'Police speed check · 40 km/h'
   if(t>rail-200&&t<rail-7)return (s.railTime||0)<23?'Railway · Red · Brake assist':'Crossing open'

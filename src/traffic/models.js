@@ -1,3 +1,5 @@
+import {closure,spur} from '../world/network.js'
+import {laneShift} from './flow.js'
 import {indian,coachwork,wheelGeometry} from './coachwork.js'
 import {config} from '../config.js'
 import * as T from '../../vendor/three.module.min.js'
@@ -30,33 +32,54 @@ export function trafficModels(scene,count){
   const tires=batch(wheelGeometry(),fittings,count*4)
   const lamps=batch(new T.BoxGeometry(),new T.MeshBasicMaterial(),count*4)
   const root=new T.Object3D(),part=new T.Object3D(),color=new T.Color()
+  let visibleTo=1
   function add(mesh,hex,x,y,z,w,h,d,rotation=0){
+    mesh.layers.mask|=visibleTo
     part.position.set(x,y,z);part.rotation.z=rotation
     part.scale.set(w,h,d);part.updateMatrix()
     mesh.setMatrixAt(mesh.count,part.matrix.premultiply(root.matrix))
     if(hex!==null)mesh.setColorAt(mesh.count,color.setHex(hex))
     mesh.count++
   }
-  return (cars,a,night,x,z)=>{
-    for(const batch of batches)batch.count=0
+  const rearView=new T.Frustum(),frustum=new T.Frustum(),clip=new T.Matrix4(),bounds=new T.Sphere()
+  return (cars,a,night,x,z,eye=null,rearEye=null)=>{
+    if(eye&&rearEye)rearView.setFromProjectionMatrix(clip.multiplyMatrices(rearEye.projectionMatrix,rearEye.matrixWorldInverse))
+    // Simulation, contact checks, lights and navigation retain the full fleet.
+    if(eye)frustum.setFromProjectionMatrix(clip.multiplyMatrices(eye.projectionMatrix,eye.matrixWorldInverse))
+    for(const batch of batches){
+      batch.count=0
+      batch.layers.mask=0
+      batch.position.set(x,0,z)
+    }
     for(let i=0;i<cars.length;i++){
       const car=cars[i],u=car.last+(car.u-car.last)*a
-      const road=car.farm?dirtPath:centre
-      const lateral=road(u)+car.lane
+      const road=car.dir===1&&closure(u)?spur:car.farm?dirtPath:centre
+      const lateral=road(u)+car.lane+laneShift(car,u)
       const dist2=(u+x)**2+(lateral-z)**2
       if(dist2>config.world.trafficRange**2)continue
       const van=car.van
-      root.position.set(-u,0,lateral)
+      root.position.set(-u-x,0,lateral-z)
       if(rural||car.farm||ghat(u)){
         const nose=roadHeight(u+car.dir*1.4,lateral+1),rear=roadHeight(u-car.dir*1.4,lateral+1)
         root.position.y=(nose+rear)*.5
         root.rotation.z=(rear-nose)/2.8
       }else root.rotation.z=0
-      root.rotation.y=tangent(road,u)+(car.dir<0?Math.PI:0)
+      visibleTo=1
+      if(eye){
+        bounds.center.set(-u,root.position.y+1.8,lateral)
+        bounds.radius=Math.max(10,(car.a||0)+4)
+        // Main and rear cameras use layers 1 and 3 respectively.
+        // A batch that belongs to only one view need not be drawn twice.
+        visibleTo=(frustum.intersectsSphere(bounds)?2:0)|(rearEye&&rearView.intersectsSphere(bounds)?8:0)
+        if(!visibleTo)continue
+        if(!rearEye)visibleTo=1
+      }
+      root.rotation.y=(car.outer?Math.atan2(car.s,car.c):tangent(road,u))+(car.dir<0?Math.PI:0)
       root.updateMatrix()
       const near=dist2<=config.performance.trafficDetail**2
       if(car.type>=3){
         const model=indianFleet[car.type-3][+near]
+        model.layers.mask|=visibleTo
         model.setMatrixAt(model.count++,root.matrix)
         const bus=car.type===6,moto=car.type===4,tractor=car.type===5
         for(const [ax,r,track,width] of axles[car.type-3]){
@@ -74,6 +97,7 @@ export function trafficModels(scene,count){
         continue
       }
       const [body,trim]=types[car.type??(van?2:i%2)][+near]
+      body.layers.mask|=visibleTo;trim.layers.mask|=visibleTo
       body.setColorAt(body.count,color.setHex(paint[i%paint.length]))
       body.setMatrixAt(body.count++,root.matrix)
       trim.setMatrixAt(trim.count++,root.matrix)
@@ -88,8 +112,15 @@ export function trafficModels(scene,count){
     for(const mesh of batches){
       mesh.visible=mesh.count>0
       if(!mesh.visible)continue
+      // Only upload the active prefix. The backing arrays cover peak traffic.
+      mesh.instanceMatrix.clearUpdateRanges()
+      mesh.instanceMatrix.addUpdateRange(0,mesh.count*16)
       mesh.instanceMatrix.needsUpdate=true
-      if(mesh.instanceColor)mesh.instanceColor.needsUpdate=true
+      if(mesh.instanceColor){
+        mesh.instanceColor.clearUpdateRanges()
+        mesh.instanceColor.addUpdateRange(0,mesh.count*3)
+        mesh.instanceColor.needsUpdate=true
+      }
     }
   }
 }

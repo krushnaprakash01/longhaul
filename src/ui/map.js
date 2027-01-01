@@ -1,3 +1,4 @@
+import {preferLink,linkAt,spur,onSpur,yardNames,widening} from '../world/network.js'
 import {station,toll} from '../services.js'
 import {jobRoad,localDistance} from '../missions/jobs.js'
 import {settlement,waterway} from '../world/vidarbha.js'
@@ -6,10 +7,15 @@ import {config} from '../config.js'
 export function navigatorMap(canvas){
   const c=canvas.getContext('2d')
   let nextFrame=0
-  return (s,cars,job)=>{
+  const spine=new Float64Array(141)
+  return (s,cars,job,rearPass=false)=>{
     const now=performance.now()
     if(canvas.hidden||now<nextFrame)return
-    nextFrame=now+1000/config.map.hz
+    // Balance the navigation canvas against the rear-camera pass. Keep
+    // fixed wall-clock deadlines so a delay never accumulates across ticks.
+    const interval=1000/config.map.hz
+    if(rearPass&&nextFrame&&now-nextFrame<16) return
+    nextFrame=(now-nextFrame>interval?now:nextFrame)+interval
     const scale=config.map.scale,u=-s.x
     c.setTransform(2,0,0,2,0,0)
     c.fillStyle='#112631';c.fillRect(0,0,186,152)
@@ -20,9 +26,18 @@ export function navigatorMap(canvas){
     c.scale(scale,scale)
     c.rotate(tangent(centre,u))
     const point=(v,z)=>[s.z-z,u-v]
+    let sampled=false
     function stroke(fn,offset,width,color,from=u-200,to=u+360){
       c.beginPath()
-      for(let v=from;v<=to;v+=4)c.lineTo(...point(v,fn(v)+offset))
+      if(fn===centre&&from===u-200&&to===u+360){
+        // Parallel lanes share the exact same centreline samples.
+        for(let i=0;i<spine.length;i++){
+          const dy=200-i*4
+          if(!sampled)spine[i]=centre(u-dy)
+          c.lineTo(s.z-spine[i]-offset,dy)
+        }
+        sampled=true
+      }else for(let v=from;v<=to;v+=4)c.lineTo(s.z-fn(v)-offset,u-v)
       c.lineWidth=width;c.strokeStyle=color;c.stroke()
     }
     const ks=corridor(u),here=local(u),dirt=onDirt(u,s.z)
@@ -57,15 +72,35 @@ export function navigatorMap(canvas){
       c.moveTo(...point(cross,centre(cross)-38));c.lineTo(...point(cross,centre(cross)+43))
       c.strokeStyle='#64798a';c.lineWidth=10;c.stroke()
     }
+    const edge=linkAt(u,380)
+    if(edge){
+      const lo=Math.max(u-200,start(u)+edge.from),hi=Math.min(u+360,start(u)+edge.to)
+      if(hi>lo){
+        if(edge.closed)stroke(centre,1.9,9,"#be4435",Math.max(lo,start(u)+edge.from+488),Math.min(hi,start(u)+edge.to-488))
+        if(edge.express){
+          stroke(v=>centre(v)-widening(v),0,5,'#8297a1',lo,hi)
+          stroke(v=>centre(v)+widening(v),15,5,'#8297a1',lo,hi)
+        }
+        stroke(spur,0,7,'#d2a066',lo,hi)
+        if(!edge.town)for(let p=start(u)+edge.from+1440;p<=hi&&p<start(u)+edge.to-820;p+=2400)if(p>=lo){
+          const [x,y]=point(p,spur(p)-10)
+          c.fillStyle='#ffcc57';c.fillRect(x-6,y-9,12,18)
+        }
+      }
+    }
     const active=job.phase!=='free'
     if(!rural)for(let base=start(u-560);base<=u+360;base=next(base)){
+      // Entire depot beyond the rotated map's maximum screen radius.
+      if(base+560<u-360||base+120>u+360)continue
       stroke(branch,0,9,'#64798a',base+120,base+560)
       const v=base+340,[x,y]=point(v,branch(v)-15)
       c.fillStyle='#395363';c.fillRect(x-12,y-35,29,70)
     }
     const accent=job.phase==='delivery'?'#5df1ce':'#ffb340'
     if(active){
-      const take=v=>job.route?jobRoad(job,v):(dirt||workZone(v)&&local(v)>560)?dirtPath(v):Math.abs(job.target-v)<220||job.phase==="delivery"&&next(v)+340===job.target?branch(v):centre(v)
+      const fork=preferLink(job,u,s.z,edge)
+      const departing=here<560&&s.z<centre(u)-2&&job.phase==='delivery'
+      const take=v=>job.route?jobRoad(job,v):fork&&linkAt(v)===edge?spur(v):departing&&local(v)<560?branch(v):(dirt||workZone(v)&&local(v)>560&&local(v)<workZone(v)[1])?dirtPath(v):Math.abs(job.target-v)<220||job.phase==="delivery"&&next(v)+340===job.target?branch(v):centre(v)
       stroke(take,0,6,accent,u-20,u+360)
       const [x,y]=point(job.target,jobRoad(job,job.target))
       c.strokeStyle=accent;c.lineWidth=4;c.strokeRect(x-7,y-16,14,32)
@@ -103,7 +138,7 @@ export function navigatorMap(canvas){
     }
     c.fillStyle='#091823';c.fillRect(0,132,186,20)
     c.fillStyle='#dcebf6';c.font='bold 11px system-ui'
-    const place=inTunnel(u)?'Tunnel':dirt&&!ks?workZone(u)?'Diversion':'Farm road':ks?(waterway(here)?'Bridge':settlement(here)?.[3]||(dirt?'Farm road':'Khamgaon')):null
+    const place=edge&&onSpur(u,s.z)?edge.town||yardNames[edge.kind]:widening(u)>3?'Expressway':inTunnel(u)?'Tunnel':dirt&&!ks?workZone(u)?'Diversion':'Farm road':ks?(waterway(here)?'Bridge':settlement(here)?.[3]||(dirt?'Farm road':'Khamgaon')):null
     c.fillText(place??(rural?village(u):sector(u)===0&&local(u)<110?'Vatika Chowk':Math.abs(s.z-centre(u))>5&&Math.abs(s.z-branch(u))<6?'SERVICE':city(u)),9,146)
     c.textAlign='right'
     c.fillText(active&&job.route?format(job.target>=u?localDistance(job,u):u-job.target):turn?(turn[0]>here?'↗ '+format(turn[0]-here):'↗ DIRT'):dirt?'DIRT':rural?(u>=4800?"FINISH":format(remaining(u))):active?format(Math.abs(distance(u,job.target))):'EXIT '+number(exitStation),177,146)

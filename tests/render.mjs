@@ -44,3 +44,19 @@ for(const o of full.children){
   assert.ok(o.geometry.attributes.position.array.every(Number.isFinite))
   assert.ok(o.instanceMatrix.array.every(Number.isFinite))
 }
+
+const {waterPattern}=await import('../src/render/lighting.js')
+const {RepeatWrapping,LinearMipmapLinearFilter}=await import('../vendor/three.module.min.js')
+const wet=waterPattern()
+assert.equal(wet.image.data.length,256*256)
+assert.equal(wet.wrapS,RepeatWrapping)
+assert.equal(wet.wrapT,RepeatWrapping)
+assert.equal(wet.minFilter,LinearMipmapLinearFilter)
+assert.equal(wet.generateMipmaps,true)
+assert.deepEqual(wet.image.data,waterPattern().image.data)
+for(let i=0;i<256;i++){
+  const px=wet.image.data
+  assert.ok(Math.abs(px[i*256]-px[i*256+255])<32)
+  assert.ok(Math.abs(px[i]-px[i+255*256])<32)
+}
+wet.dispose()

@@ -61,6 +61,13 @@ export function coachwork(type,near){
   if(van)body.loft(white,[[-.36,belt-.04,h-.025,w,w-.105],[l-.09,belt-.04,h-.025,w,w-.105],[l,belt-.04,h-.08,w-.08,w-.15]])
   box(rubber,0,.14,0,l*1.86,.2,w*1.82)
   if(near){
+    for(const s of [-1,1]){
+      box(0x485660,-l-.024,belt-.244,s*(w-.258),.046,.162,.31)
+      box(0xd3e4e4,-l-.054,belt-.235,s*(w-.263),.023,.092,.25)
+      box(0xce6c24,-l-.057,belt-.22,s*(w-.106),.021,.085,.05)
+      box(0x35424b,.08,belt-.13,s*(w+.006),l*1.56,.038,.022)
+      if(suv||van)box(0x444d56,(roof+end)*.5,h+.05,s*.6,end-roof,.058,.062)
+    }
     box(0x23272b,-l,.54,0,.045,.38,1.17)
     for(let i=0;i<4;i++)box(alloy,-l-.025,.42+i*.078,0,.012,.014,1.09)
     box(rubber,l,.38,0,.05,.14,1.63)

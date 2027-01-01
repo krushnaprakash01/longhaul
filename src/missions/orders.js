@@ -1,3 +1,4 @@
+import {mountainAt,onSpur,pavement} from '../world/network.js'
 import {config} from '../config.js'
 import {ghat,branch,centre,local,next,city,sector,starts,tangent,inTunnel,onDirt,gravel,rural} from '../world/route.js'
 export function contract(i,id){
@@ -50,6 +51,7 @@ export function tripTick(job,s,dt){
 }
 export function speedLimit(s){
   const u=-s.x
+  if(onSpur(u,s.z))return mountainAt(u)?30:{rough:25,mud:20,paved:40}[pavement(u)]
   if(ghat(u))return 40
   if(!rural&&sector(u)!==13&&local(u)>=4980&&local(u)<5400)return 40
   if(inTunnel(u))return 50
