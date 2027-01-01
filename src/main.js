@@ -23,7 +23,7 @@ import {lighting} from './render/lighting.js'
 import {truck,wheelMotion} from './vehicle/truck.js'
 import {views} from './cameras/view.js'
 import {highway} from './world/highway.js'
-import {controls} from './input/controls.js'
+import {controls,reversePedal} from './input/controls.js'
 import {spawn,changeDirection,shiftGear,gearLabel} from './sim/drive.js'
 
 const el=id=>document.getElementById(id)
@@ -249,10 +249,11 @@ function resize(){
 resize()
 window.onresize=resize
 window.addEventListener('pointerdown',e=>{if(e.pointerType==='touch'&&!touch.checked&&!paused){touch.checked=true;touch.onchange()}},{once:true})
-function tell(msg){if(paused)el('pauseDetails').textContent=msg;notice=msg;until=performance.now()+2200}
+function tell(msg){if(el('touch')?.checked)msg=String(msg).replace(/E (?:to start|· Start engine)/g,'Tap power to start').replace('B for wipers','Menu → Wipers').replace('with C','with camera');if(paused)el('pauseDetails').textContent=msg;notice=msg;until=performance.now()+2200}
 const sound=mixer(),map=navigatorMap(el('map'))
 const panel=menu(sound,preference,changeQuality,action)
 const input=controls(action)
+const pedal=reversePedal()
 const assist=el('ghatAssist')
 try{assist.checked=localStorage.getItem('longhaul.ghatAssist')!=='off'}catch{}
 assist.onchange=()=>{
@@ -295,7 +296,7 @@ rig.onchange=()=>{
 tour.onchange=()=>{
   setRural(tour.selectedIndex===1)
   for(const tag of [el('orders'),el('spotField'),el('cityField'),el('routeList'),el('delivery')])tag.hidden=rural
-  el('subtitle').textContent='V31 · '+(rural?format(remaining(0))+' · Gravel & speed humps':'14 depots · Expressways & yard runs')
+  el('subtitle').textContent='V31 · '+(rural?format(remaining(0))+' · Gravel & speed humps':'14 depots · Mobile controls')
   el('drive').firstChild.nodeValue=rural?'Start tour ':'Free drive '
   origin.onchange()
 }
@@ -354,6 +355,7 @@ function mode(page){
   camera.preview(page==='home')
 }
 function resetRig(){
+  pedal.reset()
   walkTime=0
   camera.motion.reset()
   input.clear()
@@ -616,6 +618,14 @@ function render(a,keys){
   hud()
   hudText('speed',Math.round(Math.abs(s.speed)*3.6))
   hudText('gear',gearLabel(s))
+  if(touch.checked){
+    hudText('brakeText',pedal.active?'Reverse':pedal.waiting?'Hold…':'Brake')
+    el('ignition').setAttribute('aria-pressed',String(!s.off))
+    if(!el('driveTray').hidden){
+      const state={signalL:s.signal===1,signalR:s.signal===-1,lights,manual:s.manual,engineBrake:s.retarder}
+      for(const b of el('driveTray').children)if(b.dataset.key in state)b.setAttribute('aria-pressed',String(!!state[b.dataset.key]))
+    }
+  }
   hudText('details',Math.round(s.rpm)+' rpm · '+Math.round(s.distance)+' m · '+Math.round(Math.abs(yaw-tail)*180/Math.PI)+'°')
   hudText('status',paused?'':performance.now()<until?notice:
     (s.parked?'':guidance28(s)||guidance(run,s))||forkHint(-s.x,s.z)||(scaleHere(-s.x,s.z)&&!s.speed?'Gross '+(s.mass/1000).toFixed(1)+' t':job.phase==='free'&&nextYard(-s.x,s.z)!=null&&!s.speed?'J · Accept yard haul':roadNote(-s.x,s.z))||(rural&&-s.x>=4800?'Tour complete · '+format(s.distance):rural&&stretch(-s.x)<45?'Speed hump · 15 km/h':s.limited&&s.gear<0?'Hitch limit · Shift to D and pull forward':''))
@@ -630,7 +640,8 @@ let nextHud=0
 function frame(now){
   if(paused&&drawn>=0)return
   drawn=now
-  const keys=input.read()
+  const raw=input.read()
+  let keys=raw
   if(!paused&&last)bank+=Math.min(config.maxFrame,(now-last)/1000)
   last=now
   while(bank>=config.step){
@@ -639,6 +650,7 @@ function frame(now){
     advance(cars,-s.x,bodies(s),config.step,cross)
     const toGo=end+s.x
     const braking=railwayStop(s,cross)||toGo<1+s.speed*s.speed/5&&s.speed>0
+    keys=pedal.tick(s,raw,config.step,braking||s.off||!run.fuel)
     const controls={...keys,ghatAssist:assist.checked,gas:keys.gas&&!s.off&&run.fuel>0,brake:s.off||keys.brake||braking||!run.fuel,rain:run.rain&&!inTunnel(-s.x)?run.rain:0}
     s.wetRoad=run.rain===2
     tripTick(job,s,config.step)
@@ -670,6 +682,7 @@ function frame(now){
       checkpoint()
     }
     if(hit)sound.hit(hit.speed)
+    if(hit?.broken)tell(hit.kind+' knocked down')
     rolling.step(prev,s)
     roll+=(s.distance-prev.distance)*(s.gear<0?-1:1)/config.truck.radius
     walkTime+=config.step

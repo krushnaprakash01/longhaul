@@ -54,11 +54,34 @@
 <p role="status" id="status"></p>
 <div id="shiftPad" hidden><button data-key="shiftDown" aria-label="Downshift">−</button><button data-key="shiftUp" aria-label="Upshift">+</button></div>
 <footer>
-<div><button data-key="left" aria-label="Left">◀</button><button data-key="right" aria-label="Right">▶</button></div>
+<div id="steering" role="slider" aria-label="Steering wheel" aria-valuemin="-100" aria-valuemax="100" aria-valuenow="0">
+<svg viewBox="0 0 120 120" aria-hidden="true">
+<circle cx="60" cy="60" r="51" fill="#08142155" stroke="#101923" stroke-width="15"/>
+<circle cx="60" cy="60" r="51" fill="none" stroke="#c9d5db" stroke-width="2"/>
+<path fill="#17232f" stroke="#84939d" stroke-width="2" d="M14 46L45 50Q60 42 75 50L106 46V61L79 68L68 105H52L41 68L14 61Z"/>
+<circle cx="60" cy="60" r="18" fill="#162434" stroke="#a6b5c3"/>
+<path stroke="#ffb44b" stroke-width="6" d="M60 2V16"/>
+<text x="60" y="65" text-anchor="middle" fill="#ffbd54" font-size="14" font-weight="800">LH</text></svg></div>
 <section><div class="line"><button id="gear" data-key="direction">D1</button><strong id="speed">0</strong> km/h</div>
 <small id="diesel"></small><small id="details"></small></section>
-<div><button data-key="horn">Horn</button><button data-key="brake">Brake</button><button data-key="gas">Gas</button></div>
+<div id="pedals">
+<button data-key="horn" aria-label="Horn"><svg viewBox="0 0 24 24"><path d="M3 10h5l9-5v14l-9-5H3zM6 14l2 6h3l-2-6M20 8q4 4 0 8"/></svg></button>
+<button data-key="brake" aria-label="Brake, hold at stop for reverse"><span id="brakeText">Brake</span><small>Hold · R</small></button>
+<button data-key="gas">Gas</button></div>
 </footer>
+<div id="driveTools">
+<button data-key="view" aria-label="Change camera"><svg viewBox="0 0 24 24"><path d="M2 7h5l2-3h6l2 3h5v14H2z"/><circle cx="12" cy="13" r="5"/></svg></button>
+<button id="ignition" data-key="engine" aria-label="Start or stop engine"><svg viewBox="0 0 24 24"><path d="M12 2v10M7 5a9 9 0 1 0 10 0"/></svg></button>
+<button id="moreDrive" aria-label="Driving shortcuts" aria-controls="driveTray" aria-expanded="false"><svg viewBox="0 0 24 24"><path d="M3 6h18M3 12h18M3 18h18"/></svg></button>
+</div>
+<div id="driveTray" hidden>
+<button data-key="signalL">◀ Left</button><button data-key="signalR">Right ▶</button>
+<button data-key="lights"><svg aria-hidden="true" viewBox="0 0 24 24"><path d="M12 5Q25 5 22 14Q21 19 12 19ZM8 6L2 8M8 11L2 13M8 16L2 18"/></svg>Lights</button><button data-key="wiper"><svg aria-hidden="true" viewBox="0 0 24 24"><path d="M2 7Q12 1 22 7L18 18Q12 15 6 18ZM12 21L5 10"/></svg>Wipers</button>
+<button data-key="weather"><svg aria-hidden="true" viewBox="0 0 24 24"><path d="M6 14Q0 12 4 7Q6 5 8 6Q13 -2 18 7Q25 8 21 14H6M9 17L7 21M15 17L13 21M20 17L18 21"/></svg>Rain</button><button data-key="time"><svg aria-hidden="true" viewBox="0 0 24 24"><path d="M12 7a5 5 0 1 1-.01 0M12 1V4M12 20V23M1 12H4M20 12H23M4 4L6 6M18 18L20 20M4 20L6 18M18 6L20 4"/></svg>Day / Night</button>
+<button data-key="manual">Auto / M</button><button data-key="engineBrake">Engine brake</button>
+<button data-key="stopHere">Eat / Rest</button><button data-key="fuel"><svg aria-hidden="true" viewBox="0 0 24 24"><path d="M3 21V3H14V21M1 21H16M5 6H12V11H5ZM14 14Q17 12 17 17Q20 22 21 17V9L17 5"/></svg>Fuel</button>
+<button data-key="job"><svg aria-hidden="true" viewBox="0 0 24 24"><path d="M3 7H21V21H3ZM8 7V3H16V7M3 12H21M12 11V14"/></svg>Job</button><button data-key="couple">Couple</button>
+</div>
 
 <div id="postcard" hidden>
   <div id="photoBar">
@@ -75,7 +98,7 @@
 <div id="actions">
 <div id="home">
 <h1>LONGHAUL</h1>
-<div id="subtitle" class="sub">V31 · 14 depots · Point to point</div>
+<div id="subtitle" class="sub">V31 · 14 depots · Mobile controls</div>
 <button id="continueDrive" hidden>Continue saved drive</button>
 <label>Route <select id="tour"><option>Maharashtra</option><option>Bavaria · Village tour</option></select></label>
 <label>Truck <select id="rig"></select></label>
@@ -108,7 +131,7 @@
 <button id="preferencesOpen">Settings <span>⚙</span></button>
 <button id="returnHome" title="Keep this drive until another starts">Save &amp; return to menu</button>
 <div class="help guide">WASD / Arrows &nbsp; Drive &nbsp; · &nbsp; H &nbsp; Horn &nbsp; · &nbsp; P Pause · C Camera · N Time · Y Rain · B Wipers · F Diesel · L Lights · G Cargo · J Job · R Reverse · T Reset</div>
-<div class="help phoneHelp">Hold Gas and steer with your other thumb. Stop and tap the gear to reverse. Pause to change cameras.</div></div>
+<div class="help phoneHelp">Tap power to start. Turn the wheel while holding Gas. Hold Brake at a stop to reverse, release to stop. Tap the camera to switch views.</div></div>
 <div id="homeCheck" hidden>
 <h2>Return to hub?</h2><div id="homeNote"></div>
 <button class="primary" id="yesHub">Yes · save and leave</button>

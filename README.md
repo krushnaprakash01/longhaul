@@ -41,6 +41,14 @@ On a phone, turn the screen sideways and use one thumb for steering and the othe
 | Couple trailer when prompted | K |
 | Pause and resume | P or Escape |
 
+### Touch driving
+
+Tap the power icon to start a parked truck. Turn the steering rim with one thumb and hold Gas with the other. Dragging sideways from the hub also steers. Release the wheel to centre it. Tap the camera to cycle through views while driving.
+
+In a forward gear, hold Brake to stop. Keep holding for 0.65 seconds at rest to back up. Release to brake and return to first gear at rest. The gear button still allows a separate manual direction change while stopped. Keyboard braking never selects reverse.
+
+The three-line button opens indicators, lights, wipers, weather, time, gearbox, engine braking, service stops, fuel, jobs and trailer coupling. Turn on **Touch controls** in **Pause → Settings** to try these controls on a desktop.
+
 ### How ghat steering works
 
 In **Pause → Settings**, look for **Ghat steering assist**. On marked ghat sections in forward gears, hold A or D to move across the carriageway. Release to keep the chosen line through the bend. Nearby overtaking traffic can make the assist hold its current line. Check the mirrors and wait for a gap. Brake for traffic and take over when the ghat ends. Reverse steering stays manual.

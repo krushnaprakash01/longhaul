@@ -103,6 +103,40 @@ export function highway(scene,barriers,compression=false){
   const contacts=barriers
   function* assemble(base,prepare){
     const pending=[]
+    // Track original row references through the detail sort. Only a struck
+    // fixture changes its instance matrices. Static tiles retain their batches.
+    const parts=new Map()
+    function fragile(kind,u,z,width,minimum,rows,board){
+      if(!contacts)return
+      const pieces=rows.map(row=>{
+        const piece={height:row[2]}
+        parts.set(row,piece)
+        return piece
+      })
+      if(board){
+        pieces.push({board,height:board.position.y})
+      }
+      const x=base-u,y=rise(u)
+      const transform=new T.Matrix4(),matrix=new T.Matrix4(),pivot=new T.Matrix4().makeTranslation(-x,-y,-z)
+      barriers.add(kind,u,z,width,width,0,{minimum,duration:board ? .74 : .48,frame(t,dir,force){
+        const tilt=Math.min(1,t*t*1.65)-.065*(t>.78?Math.sin((t-.78)*Math.PI/.22):0)
+        transform.makeRotationZ(dir*tilt*Math.PI/2)
+        for(const p of pieces){
+          const slide=(.25+force)*t*t*(.5+p.height*.35)
+          transform.setPosition(x-dir*slide,y+width*.51*tilt+Math.sin(t*Math.PI)*force*.26,z)
+          // Sign elevation is applied at the end of tile assembly.
+          if(p.board&&!p.initial)p.initial=p.board.matrix.clone()
+          matrix.multiplyMatrices(transform,pivot).multiply(p.initial)
+          if(p.board){
+            p.board.matrix.copy(matrix)
+            p.board.matrixWorld.multiplyMatrices(group.matrixWorld,matrix)
+          }else{
+            p.mesh.setMatrixAt(p.i,matrix)
+            p.mesh.instanceMatrix.needsUpdate=true
+          }
+        }
+      }})
+    }
     const barriers=contacts?{add(...args){pending.push(args)}}:null
     const group=new T.Group()
     const region=sector(base),urban=[3,7,8].includes(region)&&local(base)<4400
@@ -165,7 +199,7 @@ export function highway(scene,barriers,compression=false){
     const [,wall,roof]=paletteFor(region)
     const ks=corridor(base),roads=tracksAt(base)
     const fields=!rural&&(ks||roads.some(([a,b])=>local(base)+length>=a-84&&local(base)<=b+60))?countryside({base,group,box,boxes,bulbs,hills,trunks,bushes,barriers:barriers||{add(){}},strip,sign,rand,detail}):null
-    const site={base,group,box,rail,broken,parked,bushes,twins,singles,sign,hills,barriers,bulbs,trunks,strip,rand,wall,roof}
+    const site={base,group,box,fragile,boxes,rail,broken,parked,bushes,twins,singles,sign,hills,barriers,bulbs,trunks,strip,rand,wall,roof}
     const asphalt=0x4d5359,paint=0xf7f8f3
     for(let u=base;u<base+length;u+=4){
       if((u-base)%16===0)yield
@@ -196,7 +230,7 @@ export function highway(scene,barriers,compression=false){
         if(t===20||t===92||t===464){
           const board=sign(u===4820?'Ziel':t===20?village(u):t===92?'Waldweg':'Dorf',u===4820?'FINISH':t===20?'BUMP  20 m':t===92?'GRAVEL':'30 km/h',false)
           board.scale.setScalar(.64);board.position.set(base-u,2.24,z-5.9);board.rotation.y=Math.PI/2;group.add(board)
-          box(0x787c80,u,.75,z-5.9,.13,1.56,.13);barriers?.add('Sign',u,z-5.9,.16,.16)
+          box(0x787c80,u,.75,z-5.9,.13,1.56,.13);fragile('Sign',u,z-5.9,.16,2,[boxes.at(-1)],board)
         }
         for(const side of [-1,1]){
           const home=t<96||t>=464
@@ -408,7 +442,7 @@ export function highway(scene,barriers,compression=false){
           const marker=sign(city(next(u)),format(distance(u,next(u)+340)),false)
           marker.rotation.y=Math.PI/2;marker.position.set(base-u,3.2,z+23)
           group.add(marker);box(0x666e71,u,1.07,z+23,.18,2.17,.18)
-          barriers?.add('Sign post',u,z+23,.22,.22)
+          fragile('Sign post',u,z+23,.22,2,[boxes.at(-1)],marker)
         }
         continue
       }
@@ -453,7 +487,7 @@ export function highway(scene,barriers,compression=false){
         const marker=sign(city(next(u)),format(distance(u,next(u)+340)),false)
         marker.rotation.y=Math.PI/2;marker.position.set(base-u,3.2,z-7)
         group.add(marker);box(0x666e71,u,1.07,z-7,.18,2.17,.18)
-        barriers?.add('Sign post',u,z-7,.22,.22)
+        fragile('Sign post',u,z-7,.22,2,[boxes.at(-1)],marker)
       }
       if(t>4000&&t%160===0){
         // Long hauls alternate cultivation, wind power and freight yards.
@@ -633,6 +667,8 @@ export function highway(scene,barriers,compression=false){
         if(i&&i%96===0)yield
         const [color,u,y,z,w,h,d,a=0,tilt=0,bank=0]=rows[i]
         o.position.set(base-u,y+rise(u),z);o.rotation.set(bank,a,tilt-(w>1&&w<6&&ghat(u)?(rise(u+2)-rise(u-2))/4:0),"YXZ");o.scale.set(w,h,d);o.updateMatrix()
+        const piece=parts.get(rows[i])
+        if(piece)Object.assign(piece,{mesh,i,initial:o.matrix.clone()})
         mesh.setMatrixAt(i,o.matrix);mesh.setColorAt(i,pigment.set(color))
       }
       // Avoid a lazy bounds scan on the first visible frame.

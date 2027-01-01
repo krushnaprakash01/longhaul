@@ -3,7 +3,7 @@ import {centre,local,sector,workZone,dirtPath} from './route.js'
 
 // Retain through-traffic on the opposite carriageway. Both outbound lanes
 // follow the unsealed bypass before merging at the second taper.
-export function roadworks(u,{base,box,group,sign,barriers,trunks,bulbs,strip}){
+export function roadworks(u,{base,box,fragile,boxes,group,sign,barriers,trunks,bulbs,strip}){
   const zone=workZone(u)
   if(!zone)return
   const t=local(u),[from,to]=zone,z=centre(u),d=t-from
@@ -21,6 +21,7 @@ export function roadworks(u,{base,box,group,sign,barriers,trunks,bulbs,strip}){
       for(const side of [-3,6]){
         trunks.push([0xf36620,u,.37,z+side,.35,.76,.35],[0xffffff,u,.54,z+side,.38,.15,.38])
         box(0x343634,u,.055,z+side,.54,.1,.54)
+        fragile?.('Cone',u,z+side,.4,.35,[trunks.at(-2),trunks.at(-1),boxes.at(-1)])
       }
     }
     strip(centre,u,u+4,-2.8,5.8,.018,0x796c56)

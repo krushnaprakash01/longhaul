@@ -355,3 +355,54 @@ body #overlay :focus-visible,#photoBar :focus-visible{outline:3px solid #ffb14a;
 .studio.atHome #home #orders[open]{z-index:8}
 @media(max-width:1000px){.studio.atHome #tripPick{bottom:112px}.studio.atHome #overlay #tripPick button:has(strong){max-width:220px}.studio.atHome #orders{bottom:48px}}
 @media(max-width:700px){.studio.atHome #tripPick{bottom:152px}.studio.atHome #orders{bottom:96px}}
+
+/* Thumb controls stay clear of the mini-map and the centre of the windshield. */
+#driveTools,#driveTray{display:none}
+.touch:not(.menuOpen):not(.photoOpen) :is(#driveTools,#driveTray){
+  display:flex;position:fixed;top:max(3%,env(safe-area-inset-top));left:calc(max(2%,env(safe-area-inset-left)) + 100px);gap:5px;z-index:5
+}
+.touch:not(.menuOpen):not(.photoOpen) #driveTray{
+  display:grid;grid-template-columns:repeat(2,1fr);width:232px;max-height:calc(92dvh - 52px);overflow:auto;
+  top:calc(max(3%,env(safe-area-inset-top)) + 48px);background:#071420f7;border:1px solid #75899b;padding:8px;border-radius:14px;touch-action:pan-y
+}
+#driveTray button{min-height:44px;padding:4px;font-size:13px;touch-action:pan-y}
+#driveTools button{width:44px;height:44px;border-radius:50%;padding:10px;background:#08192bea}
+:is(#driveTools,#pedals) svg{width:23px;height:23px;fill:none;stroke:currentColor;stroke-linejoin:round;stroke-linecap:round;stroke-width:2;pointer-events:none}
+#driveTools button:active,#driveTools [aria-expanded=true],#driveTray [aria-pressed=true]{background:#fcb547;color:#071421}
+#driveTools #ignition{color:#ffbd55}
+#driveTools #ignition[aria-pressed=true]{color:#6beabb}
+.touch footer{align-items:flex-end}
+.touch #steering{width:clamp(106px,min(38vw,38vh),196px);aspect-ratio:1;pointer-events:auto;touch-action:none;cursor:grab;-webkit-touch-callout:none}
+#steering svg{width:100%;height:100%;transform:rotate(var(--angle,0rad));transition:transform .16s ease-out;pointer-events:none}
+#steering.gripped svg{transition:none}
+.touch #pedals{align-items:flex-end;gap:6px}
+.touch #pedals button{border-radius:16px;min-width:clamp(54px,10vw,92px);padding:4px}
+.touch #pedals [data-key=horn]{min-width:44px;width:44px;height:44px;border-radius:50%}
+.touch #pedals small{display:block;color:inherit;font-size:10px}
+.touch #pedals .held{background:#e9953d;color:#0b1622;transform:translateY(2px)}
+.touch #pedals [data-key=brake].held{background:#b83229;color:white}
+.touch:not(.inside) footer section{position:fixed;bottom:3%;left:50%;transform:translateX(-50%);max-width:29vw;order:0}
+.touch.inside #gear{left:calc(50% - 22px);bottom:4%}
+.touch header .dispatch{position:fixed;bottom:auto;right:auto;top:calc(3% + 49px);left:50%;transform:translateX(-50%);max-width:48vw}
+@media(max-width:680px){
+  .touch:not(.menuOpen):not(.photoOpen) :is(#driveTools,#driveTray){left:calc(max(2%,env(safe-area-inset-left)) + 78px)}
+  .touch #pause{font-size:12px;padding:4px;min-width:68px}
+  .touch #map{width:min(24vw,100px);height:auto}
+  .touch:not(.inside) footer section{bottom:calc(5% + 86px);max-width:49vw}
+  .touch.inside #gear{bottom:calc(5% + 84px)}
+}
+@media(max-width:370px){
+  .touch #map{top:64px}
+  .touch #pedals{gap:3px}
+  .touch #pedals button{min-width:48px}
+}
+
+.touch #status,.touch.inside #status{left:50%;top:calc(3% + 50px);bottom:auto;max-width:44vw;margin:0;transform:translateX(-50%);font-size:12px}
+.touch:has(.dispatch:not([hidden])) #status{top:auto;bottom:calc(4% + 94px);max-width:42vw}
+.touch #driveTools button,.touch #driveTray button{min-width:0}
+.touch #driveTray svg{width:18px;height:18px;vertical-align:middle;margin-right:5px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
+.touch #shiftPad button{min-width:44px;min-height:44px}
+@media(max-width:480px){
+  .touch header .dispatch,.touch #status,.touch.inside #status{top:122px;bottom:auto;max-width:88vw}
+  .touch:has(.dispatch:not([hidden])) #status{bottom:auto;top:184px;max-width:85vw}
+}

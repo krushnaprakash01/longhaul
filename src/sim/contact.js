@@ -27,15 +27,28 @@ export function overlaps(a,b,shift=0){
     Math.abs(z*b.c-x*b.s)<b.b+a.a*s+a.b*c
 }
 export function obstacles(){
-  const cell=20,grid=new Map()
+  const cell=20,grid=new Map(),falling=new Set()
   let recording
   function begin(){recording=[]}
   function end(){
     const entries=recording;recording=null
-    return ()=>{for(const [id,item] of entries){const bucket=grid.get(id);bucket.delete(item);if(!bucket.size)grid.delete(id)}}
+    return ()=>{for(const [id,item] of entries){const bucket=grid.get(id);falling.delete(item);bucket.delete(item);if(!bucket.size)grid.delete(id)}}
   }
-  function add(kind,u,z,length,width,angle=0){
+  function add(kind,u,z,length,width,angle=0,impact){
     const item=box(u,z,angle,length,width,kind)
+    if(impact)item.breakAt=(speed,dir)=>{
+      if(speed<impact.minimum)return false
+      item.broken=true
+      let elapsed=0
+      item.animate=dt=>{
+        elapsed+=dt
+        const t=Math.min(1,elapsed/impact.duration)
+        impact.frame(t,dir,Math.min(1,speed/12))
+        if(t===1)falling.delete(item)
+      }
+      falling.add(item)
+      return true
+    }
     const reach=Math.hypot(item.a,item.b)+8
     for(let n=Math.floor((u-reach)/cell);n<=Math.floor((u+reach)/cell);n++){
       const id=wrap(n*cell)/cell
@@ -47,10 +60,10 @@ export function obstacles(){
     const bucket=grid.get(Math.floor(wrap(part.u)/cell))
     if(!bucket)return
     for(const item of bucket){
-      if(overlaps(part,item,period*Math.round((part.u-item.u)/period)))return item
+      if(!item.broken&&overlaps(part,item,period*Math.round((part.u-item.u)/period)))return item
     }
   }
-  return {add,find,begin,end}
+  return {add,find,begin,end,animate(dt){for(const item of falling)item.animate(dt)}}
 }
 export function resolve(s,previous,barriers,cars){
   for(const body of bodies(s)){
@@ -59,10 +72,11 @@ export function resolve(s,previous,barriers,cars){
     const object=barriers.find(body)||cars.find(car=>overlaps(body,car))||(parked&&overlaps(body,parked)?parked:null)
     if(!object)continue
     const speed=Math.abs(s.speed)
+    const broken=object.breakAt?.(speed,Math.sign(s.speed*Math.cos(s.yaw))||1)
     // Undo only the last 1/60 s movement so reverse and steering remain available.
     const steer=s.steer
     Object.assign(s,previous,{speed:0,gear:previous.gear<0?-1:1,steer,shift:0})
-    return {part:body.kind,kind:object.kind,speed}
+    return {part:body.kind,kind:object.kind,speed,...(broken?{broken:true}:{})}
   }
 }
 // Keep the hitch at the impact station. Only assist on throttle, and only
@@ -109,6 +123,7 @@ function occupied(s,turn,cars){
   return false
 }
 export function driveTick(s,prev,input,barriers,cars){
+  barriers.animate?.(config.step)
   s.laneBusy=!!(input.ghatAssist&&input.turn&&s.gear>0&&ghat(-s.x)&&occupied(s,input.turn,cars))
   if(s.laneBusy)input={...input,turn:0}
   if(s.hold>0){

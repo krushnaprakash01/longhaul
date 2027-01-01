@@ -44,7 +44,12 @@ export function depot(u,site){
       box(0x34404a,bay+j+5,3,z-78.74,5.3,6,.26)
       box(0x87999d,bay+j+5,3,z-78.53,4.6,5.2,.19)
       box(0x3b5c6e,bay+j+5,6.5,z-77.2,9.8,.21,3.8,0,0,.09)
-      for(const x of [-2.6,2.6])box(0xffb13d,bay+j+5+x,.68,z-77.8,.17,1.35,.18)
+      for(const x of [-2.6,2.6]){
+        const post=bay+j+5+x
+        box(0xffb13d,post,.68,z-77.8,.17,1.35,.18)
+        box(0x252933,post,1.1,z-77.8,.18,.18,.19)
+        site.fragile?.('Dock bollard',post,z-77.8,.19,2.8,site.boxes.slice(-2))
+      }
       strip(floor,bay+j,bay+j+.15,-77,-66,.009,0xf7dab0)
     }
     nameplate(bay,7.9,-78.4,12,side<0?'SERVICE BAY':'OUTBOUND','KRISHNA TRANSPORT')
